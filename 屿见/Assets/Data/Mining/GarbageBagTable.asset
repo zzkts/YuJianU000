@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: GarbageBagTable
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Player.GarbageBagTable
   baseCapacity: 200
-  capacityGrowthPerLevel: 1.15
+  capacityGrowthPerLevel: 1.5
   maxLevel: 50
-  upgradeCostBase: 40
+  upgradeCostBase: 10
   upgradeCostGrowth: 1.18
-  transferPerSecond: 10
+  transferPerSecond: 50
   longPressMaxLevel: 19
   clickMaxLevel: 49

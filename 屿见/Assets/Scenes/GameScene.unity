@@ -6440,7 +6440,17 @@ MonoBehaviour:
   - 4.5
   - 5
   - 5.5
-  upgradeCosts: 3a0000002e01000018060000fe1f00001eaa0000f87c0300
+  upgradeCostBase: 4
+  upgradeCostGrowth: 1.2
+  milestoneCostMultiplier: 4
+  maxLevel: 999
+  superCritBaseChance: 0.08
+  superCritChancePerMilestone: 0.07
+  superCritChanceCap: 0.36
+  superCritBaseMultiplier: 5
+  superCritMultiplierPerLevel: 0.15
+  superCritMultiplierPerMilestone: 1
+  normalCritMultiplier: 2
   logUpgradeFlow: 1
 --- !u!114 &573473451
 MonoBehaviour:
@@ -6456,6 +6466,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Player.PlayerGarbage
   startingGarbage: 0
   bag: {fileID: 573473452}
+  overflow: {fileID: 0}
 --- !u!114 &573473452
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7186,7 +7197,7 @@ MonoBehaviour:
   lightTool: {fileID: 573473450}
   miningTool: {fileID: 573473448}
   levelManager: {fileID: 1851669753}
-  useMaxMode: 0
+  upgradeMode: 0
   healthFillColor: {r: 0.86, g: 0.24, b: 0.22, a: 1}
   healthHurtColor: {r: 0.98, g: 0.75, b: 0.3, a: 1}
   hurtDelay: 0.12
@@ -7230,23 +7241,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Mining.GarbageCollector
   resourceHud: {fileID: 0}
   garbage: {fileID: 573473451}
+  bag: {fileID: 0}
+  bagUI: {fileID: 0}
   viewCamera: {fileID: 330585545}
+  uiCanvas: {fileID: 0}
   collectInterval: 0.5
   flightDuration: 0.45
   shrinkDuration: 0.15
   queuedScale: 0.45
-  arcHeight: 1.2
-  targetDepth: 5
-  flightScaleMultiplier: 1.35
-  spinSpeed: 240
-  flightMaterial: {fileID: 0}
-  flightColor: {r: 0.93, g: 0.94, b: 0.97, a: 1}
-  trailMaterial: {fileID: 2100000, guid: 3ab6c6c43571de441832f8cdbb04367a, type: 2}
-  trailStartColor: {r: 1, g: 1, b: 1, a: 0.95}
-  trailEndColor: {r: 1, g: 1, b: 1, a: 0}
-  trailTime: 0.35
-  trailStartWidth: 0.12
-  trailEndWidth: 0
+  iconSize: {x: 46, y: 46}
+  iconArcHeight: 70
+  iconFadeStart: 0.75
   logCollectFlow: 0
 --- !u!1 &649156510
 GameObject:
@@ -9679,6 +9684,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Mining.OreHitFlash
   flashColor: {r: 1, g: 1, b: 1, a: 1}
   flashDuration: 0.08
+  superFlashColor: {r: 1, g: 0.9, b: 0.4, a: 1}
+  superFlashDurationScale: 2.5
 --- !u!114 &909015449
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14037,12 +14044,11 @@ MonoBehaviour:
   bag: {fileID: 573473452}
   storage: {fileID: 573473451}
   resourceHud: {fileID: 272618542}
+  overflow: {fileID: 0}
   areas: {fileID: 1851669748}
   bottomOffset: 16
-  buildingAreaLift: 200
   collapsedDrop: 92
   expandSpeed: 10
-  autoCollapseDelay: 3
   longPressSeconds: 0.35
   iconPerSecond: 8
   iconFlightDuration: 0.42
@@ -17390,6 +17396,73 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1528367237}
   m_CullTransparentMesh: 1
+--- !u!1 &1534445994
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1534445996}
+  - component: {fileID: 1534445995}
+  m_Layer: 0
+  m_Name: PrototypeBottle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1534445995
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1534445994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d49236dcbcaa7bc4db7f23d7078a6393, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.Prototype.PrototypeBottleSystem
+  areas: {fileID: 0}
+  levels: {fileID: 0}
+  currency: {fileID: 0}
+  viewCamera: {fileID: 0}
+  island: {fileID: 0}
+  playerLevel: {fileID: 0}
+  beachRadiusOverride: 99.53
+  spawnRadiusMultiplier: 1.59
+  driftSpeed: 0.8
+  maxOnScreen: 2
+  spawnOnReturnToIsland: 1
+  spawnOnFirstObservation: 1
+  spawnOnLevelUp: 1
+  idleRollSeconds: 150
+  idleRollChance: 0.25
+  cameraBiasDegrees: 80
+  dwellSeconds: 90
+  coinRewardChance: 0.4
+  firstBottleAlwaysStory: 1
+  coinPerBossReward: 0.25
+  bottleColor: {r: 0.42, g: 0.92, b: 0.95, a: 1}
+  bottleScale: 3
+  logFlow: 1
+--- !u!4 &1534445996
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1534445994}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1535031921
 GameObject:
   m_ObjectHideFlags: 0
@@ -20557,6 +20630,8 @@ MonoBehaviour:
     m_Bits: 4294967295
   maxRayDistance: 500
   areaController: {fileID: 1851669748}
+  buildingManager: {fileID: 0}
+  buildingMigration: {fileID: 0}
   logClicks: 1
 --- !u!114 &1851669753
 MonoBehaviour:
@@ -21893,6 +21968,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.GarbageBagSaveParticipant
   bag: {fileID: 573473452}
+  overflow: {fileID: 0}
 --- !u!1 &2054097398
 GameObject:
   m_ObjectHideFlags: 0
@@ -22485,6 +22561,9 @@ MonoBehaviour:
   statusFontSize: 15
   groupFontSize: 16
   emptyFontSize: 20
+  tooltipWidth: 380
+  tooltipOffsetY: 22
+  tooltipColor: {r: 0.05, g: 0.06, b: 0.08, a: 0.94}
   panelColor: {r: 0, g: 0, b: 0, a: 0.72}
   scrollbarTrackColor: {r: 1, g: 1, b: 1, a: 0.12}
   scrollbarHandleColor: {r: 1, g: 1, b: 1, a: 0.45}
@@ -23092,9 +23171,15 @@ MonoBehaviour:
   grid: {fileID: 8800000000000000012}
   cameraTransform: {fileID: 330585546}
   lookAction: {fileID: -5630151704836100654, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  rotateAction: {fileID: 0}
   panAction: {fileID: -4090225696740746782, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   scrollAction: {fileID: 6240969308177333660, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   blockWhenPointerOverUI: 1
+  rotateSensitivity: 0.25
+  invertRotateY: 0
+  rotateAxisLockThreshold: 3
+  minPitch: 15
+  maxPitch: 85
   panSensitivity: 1
   invertPanY: 0
   edgePadding: 4
@@ -23103,6 +23188,7 @@ MonoBehaviour:
   minDistance: 20
   maxDistance: 100
   logCameraControlFlow: 1
+  showCameraControlHint: 1
 --- !u!114 &8800000000000000015
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23246,3 +23332,4 @@ SceneRoots:
   - {fileID: 2001127913}
   - {fileID: 272618543}
   - {fileID: 755882554}
+  - {fileID: 1534445996}

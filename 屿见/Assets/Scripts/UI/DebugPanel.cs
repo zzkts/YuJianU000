@@ -57,7 +57,7 @@ namespace Yujian.UI
         private PlayerCurrency currency;
         private PlayerGarbage garbage;
         private MiningToolProgress tool;
-        private MiningLightTool light;
+        private MiningLightTool lightTool;
 
         private GameObject root;
         private Text moneyValue;
@@ -115,7 +115,7 @@ namespace Yujian.UI
             currency = FindFirstObjectByType<PlayerCurrency>(FindObjectsInactive.Include);
             garbage = FindFirstObjectByType<PlayerGarbage>(FindObjectsInactive.Include);
             tool = FindFirstObjectByType<MiningToolProgress>(FindObjectsInactive.Include);
-            light = FindFirstObjectByType<MiningLightTool>(FindObjectsInactive.Include);
+            lightTool = FindFirstObjectByType<MiningLightTool>(FindObjectsInactive.Include);
         }
 
         private void AddMoney(int delta)
@@ -177,12 +177,12 @@ namespace Yujian.UI
 
         private void AddLightLevels(int count)
         {
-            if (light == null)
+            if (lightTool == null)
             {
                 return;
             }
 
-            light.SetLevel(Mathf.Clamp(light.Level + count, 0, light.MaxLevel));
+            lightTool.SetLevel(Mathf.Clamp(lightTool.Level + count, 0, lightTool.MaxLevel));
             RefreshValues();
         }
 
@@ -233,8 +233,8 @@ namespace Yujian.UI
 
             if (lightValue != null)
             {
-                lightValue.text = light != null
-                    ? $"Lv.{light.Level}　超暴 {light.SuperCritChance * 100f:0}%"
+                lightValue.text = lightTool != null
+                    ? $"Lv.{lightTool.Level}　超暴 {lightTool.SuperCritChance * 100f:0}%"
                     : "未找到";
             }
 

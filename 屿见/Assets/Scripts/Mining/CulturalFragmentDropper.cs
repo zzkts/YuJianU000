@@ -91,6 +91,26 @@ namespace Yujian.Mining
         [ContextMenu("测试：立刻掉一片")]
         public void Drop()
         {
+            GrantAt(transform.position + Vector3.up * popupHeight, popupColor);
+        }
+
+        /// <summary>
+        /// 在任意世界坐标解锁一枚碎片（2026-11-30 为漂流瓶原型新增）。
+        ///
+        /// 为什么要静态入口：瓶子的奖励要发碎片，但碎片逻辑原本只挂在矿石上
+        /// （靠 transform.position 决定飘字位置）。为了发一次碎片去克隆一个矿石是荒唐的，
+        /// 所以把「发一片」抽成不依赖实例的方法，矿石那边照旧走 <see cref="Drop"/>。
+        ///
+        /// 行为与 <see cref="Drop"/> 完全一致：计数 +1、写入已解锁列表、飘字、广播事件、打日志。
+        /// </summary>
+        public static void GrantAt(Vector3 worldPosition)
+        {
+            GrantAt(worldPosition, new Color(1f, 0.84f, 0.35f));
+        }
+
+        /// <summary>同上，可指定飘字颜色。</summary>
+        public static void GrantAt(Vector3 worldPosition, Color color)
+        {
             int index = PickIndex();
             Fragment fragment = fragments[index];
 
@@ -102,9 +122,9 @@ namespace Yujian.Mining
             if (isNew) unlocked.Add(index);
 
             FragmentPopup.Spawn(
-                transform.position + Vector3.up * popupHeight,
+                worldPosition,
                 "文化碎片 +1\n「" + fragment.title + "」",
-                popupColor);
+                color);
 
             Debug.Log("[屿见] 文化碎片 +1：" + fragment.title + " —— " + fragment.text);
 

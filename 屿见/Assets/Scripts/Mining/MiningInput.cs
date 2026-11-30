@@ -130,8 +130,20 @@ namespace Yujian.Mining
             clickAction.action.Disable();
         }
 
+        /// <summary>
+        /// 置 true 时忽略鼠标点击，改由外部调用 <see cref="ProcessMiningAt"/>。
+        /// 2026-11-30 为 WASD 瞄准原型加的开关；原型关闭时必须是 false，否则整局点不动。
+        /// </summary>
+        public static bool SuppressPointerClick { get; set; }
+
         private void OnClickPerformed(InputAction.CallbackContext context)
         {
+            if (SuppressPointerClick)
+            {
+                // 原型接管了点击落点，这里不能再按指针位置打一次
+                return;
+            }
+
             if (Pointer.current == null)
             {
                 if (logMissedClicks)
@@ -148,8 +160,9 @@ namespace Yujian.Mining
         /// <summary>
         /// 对指定屏幕坐标执行一次挖矿。
         /// 独立成方法是为了后续支持多指触摸：每个触点传入各自的屏幕坐标即可复用同一套逻辑。
+        /// 2026-11-30：改为 public，供 WASD 原型把「屏幕中心准星」当成点击位置。
         /// </summary>
-        private void ProcessMiningAt(Vector2 screenPosition)
+        public void ProcessMiningAt(Vector2 screenPosition)
         {
             if (damageSystem == null || playerGarbage == null)
             {
