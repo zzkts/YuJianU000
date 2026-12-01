@@ -114,6 +114,12 @@ namespace Yujian.UI
 
         private bool built;
         private bool dirty = true;
+
+        /// <summary>
+        /// 上一次建列表时「哪些建筑可见」的指纹。解锁状态一变指纹就变，需要重建条目。
+        /// int.MinValue 保证 Start 后第一次一定重建。
+        /// </summary>
+        private int visibleSignature = int.MinValue;
         private BuildingData lastSelected;
         private bool lastPlacing;
         private bool lastFilling;
@@ -154,6 +160,17 @@ namespace Yujian.UI
 
         private void Update()
         {
+            // 解锁状态一变，可见条目数量就变——必须重建列表，光刷新状态会出现「解锁了但按钮还是不出现」。
+            // 用一个指纹判定，避免每帧重建（重建会销毁并新建所有 UI 物体）。
+            int signature = ComputeVisibleSignature();
+
+            if (signature != visibleSignature)
+            {
+                visibleSignature = signature;
+                BuildEntries();
+                dirty = true;
+            }
+
             bool placing = buildingManager != null && buildingManager.IsPlacing;
             bool filling = buildingManager != null && buildingManager.IsFilling;
             BuildingData selected = buildingManager != null ? buildingManager.SelectedBuilding : null;
@@ -326,7 +343,12 @@ namespace Yujian.UI
             }
         }
 
-        private void MarkDirty()
+        /// <summary>
+        /// 请求下一帧重新评估所有按钮。
+        /// 2026-12-01 从 private 改为 public：解锁状态这类「没有对应玩法事件」的变更需要外部喊一声，
+        /// 不新开一套订阅是因为本类已经在 Update 里读 dirty。
+        /// </summary>
+        public void MarkDirty()
         {
             dirty = true;
         }
@@ -498,6 +520,31 @@ namespace Yujian.UI
 
         // ---------------- 条目 ----------------
 
+        /// <summary>
+        /// 当前「哪些建筑会出现在栏位里」的指纹。
+        /// 只关心两件事：清单下标、以及是否被解锁闸门挡住。
+        /// 用乘法滚动而不是拼接字符串，是为了每帧调用也不产生 GC。
+        /// </summary>
+        private int ComputeVisibleSignature()
+        {
+            if (buildingUI == null)
+            {
+                return 0;
+            }
+
+            IReadOnlyList<BuildingData> list = buildingUI.AvailableBuildings;
+            int signature = 17;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                BuildingData data = list[i];
+                bool visible = data != null && !BuildingUnlockGate.IsLocked(data, out _);
+                signature = unchecked(signature * 31 + (visible ? i + 1 : 0));
+            }
+
+            return signature;
+        }
+
         private void BuildEntries()
         {
             if (content == null)
@@ -507,7 +554,11 @@ namespace Yujian.UI
 
             for (int i = content.childCount - 1; i >= 0; i--)
             {
-                Destroy(content.GetChild(i).gameObject);
+                GameObject child = content.GetChild(i).gameObject;
+
+                // Destroy 延迟到帧末，不先关掉的话，运行时重建的那一帧会同时看到新旧两排按钮
+                child.SetActive(false);
+                Destroy(child);
             }
 
             entries.Clear();
@@ -528,6 +579,13 @@ namespace Yujian.UI
                 BuildingData data = list[i];
 
                 if (data == null)
+                {
+                    continue;
+                }
+
+                // 未解锁的建筑不进栏位（2026-12-01）：策划案要的是「解锁后才出现」，
+                // 置灰会让玩家在开局就先看到四座建不了的房子，反而制造信息过载。
+                if (BuildingUnlockGate.IsLocked(data, out _))
                 {
                     continue;
                 }
@@ -553,6 +611,11 @@ namespace Yujian.UI
                 if (data == null)
                 {
                     Debug.LogWarning($"[BuildingBarUI] 建筑清单第 {i} 项是空的，栏位里跳过它。", this);
+                    continue;
+                }
+
+                if (BuildingUnlockGate.IsLocked(data, out _))
+                {
                     continue;
                 }
 

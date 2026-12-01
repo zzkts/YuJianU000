@@ -25,6 +25,12 @@ namespace Yujian.Building
 
         /// <summary>金币不够。原料退出核心循环后，这是建筑栏最常见的「暂不可建」原因。</summary>
         InsufficientGold = 5,
+
+        /// <summary>
+        /// 还没解锁（2026-12-01 为漂流瓶原型新增）。
+        /// 判定源是 <see cref="BuildingUnlockGate"/>——它默认为空，正式玩法永远走不到这一档。
+        /// </summary>
+        Locked = 6,
     }
 
     /// <summary>

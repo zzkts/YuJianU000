@@ -89,6 +89,54 @@ namespace Yujian.EditorTools
             Debug.Log("[BottleWizard] 已还原。本原型没有留下任何静态状态或改动的既有组件。");
         }
 
+        [MenuItem(MenuRoot + "④ 立刻生成一个（Play 中用）", false, 2)]
+        public static void SpawnNow()
+        {
+            PrototypeBottleSystem system = Object.FindFirstObjectByType<PrototypeBottleSystem>(
+                FindObjectsInactive.Include);
+
+            if (system == null)
+            {
+                Debug.LogWarning("[BottleWizard] 场景里没有漂流瓶系统。先点「① 开启」。");
+                return;
+            }
+
+            if (!Application.isPlaying)
+            {
+                Debug.Log("[BottleWizard] 只有 Play 中才能生成——编辑态没有运行中的系统。");
+                return;
+            }
+
+            bool spawned = system.TrySpawn("菜单手动生成");
+            Debug.Log(spawned
+                ? "[BottleWizard] 已生成一个特殊事件瓶（解锁建筑）。"
+                : "[BottleWizard] 没生成：场上已达同屏上限，先拾掉一个。", system);
+        }
+
+        [MenuItem(MenuRoot + "⑤ 立刻生成普通瓶（Play 中用）", false, 3)]
+        public static void SpawnNormalNow()
+        {
+            PrototypeBottleSystem system = Object.FindFirstObjectByType<PrototypeBottleSystem>(
+                FindObjectsInactive.Include);
+
+            if (system == null)
+            {
+                Debug.LogWarning("[BottleWizard] 场景里没有漂流瓶系统。先点「① 开启」。");
+                return;
+            }
+
+            if (!Application.isPlaying)
+            {
+                Debug.Log("[BottleWizard] 只有 Play 中才能生成——编辑态没有运行中的系统。");
+                return;
+            }
+
+            bool spawned = system.TrySpawn("菜单手动生成（普通瓶）", BottleKind.Normal);
+            Debug.Log(spawned
+                ? "[BottleWizard] 已生成一个普通瓶（金币）。"
+                : "[BottleWizard] 没生成：场上已达同屏上限，先拾掉一个。", system);
+        }
+
         [MenuItem(MenuRoot + "③ 查看状态", false, 20)]
         public static void Status()
         {
@@ -101,11 +149,14 @@ namespace Yujian.EditorTools
             }
 
             string runtime = Application.isPlaying
-                ? $"本次运行：开过 {system.OpenedCount} 个，错过 {system.ExpiredCount} 个。"
-                : "未在 Play：计数只在运行时有效。";
+                ? $"本次运行：开过 {system.OpenedCount} 个，错过 {system.ExpiredCount} 个，" +
+                  $"待解锁建筑 {PrototypeBottleUnlock.RemainingCount}/{PrototypeBottleUnlock.TargetCount} 座。"
+                : "未在 Play：计数与解锁进度只在运行时有效。";
 
             Debug.Log($"[BottleWizard] 漂流瓶系统在场：{system.name}（{system.gameObject.scene.name}）。{runtime}\n" +
-                      "调参起点：漂移速度 0.8、停岸停留 90 秒、同屏上限 2、空闲掷骰 150 秒 / 25%、金币概率 40%。", system);
+                      "触发：玩家升级 → 特殊事件瓶（解锁建筑，青蓝）；通关 → 普通瓶（大量金币，金色）；\n" +
+                      "首次进观察区必出是调试开关，正式验收可以关掉。\n" +
+                      "调参：漂移 0.8、停岸停留 90 秒、同屏上限 2、普通瓶金币系数 1.5。", system);
         }
     }
 }

@@ -132,6 +132,20 @@ namespace Yujian.Building
             int builtCount = CountPlaced(data);
             int limit = ResolveLimit(data);
 
+            // 解锁闸门前置：它是先决条件——没解锁的建筑，等级够了、钱够了也建不了。
+            // 而且提示「拾一个漂流瓶解锁」比「需要等级 5」更能告诉玩家该去干什么。
+            // 闸门本身默认为空（见 BuildingUnlockGate），正式玩法不会走到这一档。
+            if (BuildingUnlockGate.IsLocked(data, out string lockReason))
+            {
+                return new BuildingAvailabilityInfo
+                {
+                    State = BuildingAvailabilityState.Locked,
+                    Reason = lockReason,
+                    BuiltCount = builtCount,
+                    Limit = limit,
+                };
+            }
+
             // CurrentLevel 为 0 表示 PlayerLevel 还没跑起来（它在 Start 里才第一次算）。
             // 这种情况下不做等级判定，否则开局一瞬间所有建筑都会显示「需要等级 1」。
             if (playerLevel != null && playerLevel.CurrentLevel > 0 &&
