@@ -5123,7 +5123,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Levels.LevelEntrance
   levelNumber: 4
-  unlockLevel: 3
+  unlockLevel: 99
   difficultyTier: 1
   footprintCells: {x: 4, y: 4}
   areaMask: {fileID: 11400000, guid: abf63326db8ce464c8bd93f4879c2031, type: 2}
@@ -17786,14 +17786,14 @@ MonoBehaviour:
   difficultyTier: 1
   footprintCells: {x: 4, y: 4}
   areaMask: {fileID: 11400000, guid: ec4d3b2545df7cc4da7045f99cd908be, type: 2}
-  waveCount: 10
+  waveCount: 12
   aggregateGroups:
   - {fileID: 11400000, guid: 3d7a0f6c2e914b58a0c4d8e71b65f293, type: 2}
   customPacing: 1
-  bossMaxHealth: 8800
-  bossReward: 5280
+  bossMaxHealth: 18000
+  bossReward: 2500
   bossHealthRegenPerSecond: 0
-  bossCountdownSeconds: 90
+  bossCountdownSeconds: 45
   bossScale: 1.6
   bossOreType: 3
   battlefield: {fileID: 1760679969}
@@ -18977,14 +18977,14 @@ MonoBehaviour:
   difficultyTier: 1
   footprintCells: {x: 4, y: 4}
   areaMask: {fileID: 11400000, guid: 0939724b2af2c4c40948f52b35a6909a, type: 2}
-  waveCount: 10
+  waveCount: 12
   aggregateGroups:
   - {fileID: 11400000, guid: 8c41e7a2b6d94f03a5e2c7b19d4f6a83, type: 2}
   customPacing: 1
-  bossMaxHealth: 1800
-  bossReward: 1000
+  bossMaxHealth: 1000
+  bossReward: 500
   bossHealthRegenPerSecond: 0
-  bossCountdownSeconds: 90
+  bossCountdownSeconds: 30
   bossScale: 1.6
   bossOreType: 3
   battlefield: {fileID: 1760679969}
@@ -20015,10 +20015,10 @@ MonoBehaviour:
   aggregateGroups:
   - {fileID: 11400000, guid: 5460f7d8b9b24647929189fc5d07bebc, type: 2}
   customPacing: 1
-  bossMaxHealth: 220
+  bossMaxHealth: 250
   bossReward: 120
   bossHealthRegenPerSecond: 0
-  bossCountdownSeconds: 90
+  bossCountdownSeconds: 30
   bossScale: 1.6
   bossOreType: 3
   battlefield: {fileID: 1760679969}

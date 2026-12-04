@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Building.BuildingUpgradeTable
   tableId: NormalLevelUP_01
   maxLevel: 50
-  valueGrowthPerLevel: 0.08
+  valueGrowthPerLevel: 0.12
   interval: 25
   intervalValueMultiplier: 1.15
   majorInterval: 50
   majorValueMultiplier: 1.5
   baseCost: 3
-  costGrowthPerLevel: 1.09
+  costGrowthPerLevel: 1.15
   intervalCostMultiplier: 2
   majorCostMultiplier: 3
   enhancementNodeTable: {fileID: 11400000, guid: 5b2588b085c74dd98c597ecf9a4c0d84, type: 2}

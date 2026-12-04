@@ -16,5 +16,5 @@ MonoBehaviour:
   queueCapacityPerLevel: 20
   maxStations: 3
   garbagePerCoin: 5
-  baseCoinsPerCycle: 5
+  baseCoinsPerCycle: 25
   baseCycleSeconds: 5

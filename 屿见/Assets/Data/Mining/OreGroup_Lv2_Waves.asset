@@ -15,62 +15,74 @@ MonoBehaviour:
   entries:
   - type: 0
     weight: 1
-    maxHealth: 500
-    reward: 300
+    maxHealth: 85
+    reward: 42
     isMidBoss: 0
     visualScale: 1
   - type: 1
     weight: 1
-    maxHealth: 560
-    reward: 336
+    maxHealth: 108
+    reward: 54
     isMidBoss: 0
     visualScale: 1
   - type: 2
     weight: 1
-    maxHealth: 620
-    reward: 372
+    maxHealth: 132
+    reward: 66
     isMidBoss: 0
     visualScale: 1
   - type: 3
     weight: 1
-    maxHealth: 900
-    reward: 540
+    maxHealth: 350
+    reward: 175
     isMidBoss: 1
     visualScale: 1.35
   - type: 0
     weight: 1
-    maxHealth: 700
-    reward: 420
+    maxHealth: 160
+    reward: 80
     isMidBoss: 0
     visualScale: 1
   - type: 1
     weight: 1
-    maxHealth: 780
-    reward: 468
+    maxHealth: 179
+    reward: 89
     isMidBoss: 0
     visualScale: 1
   - type: 2
     weight: 1
-    maxHealth: 860
-    reward: 516
+    maxHealth: 197
+    reward: 98
     isMidBoss: 0
     visualScale: 1
   - type: 3
     weight: 1
-    maxHealth: 940
-    reward: 564
+    maxHealth: 216
+    reward: 108
     isMidBoss: 0
     visualScale: 1
   - type: 0
     weight: 1
-    maxHealth: 1020
-    reward: 612
+    maxHealth: 235
+    reward: 117
     isMidBoss: 0
     visualScale: 1
   - type: 1
     weight: 1
-    maxHealth: 1100
-    reward: 660
+    maxHealth: 254
+    reward: 127
+    isMidBoss: 0
+    visualScale: 1
+  - type: 2
+    weight: 1
+    maxHealth: 273
+    reward: 136
+    isMidBoss: 0
+    visualScale: 1
+  - type: 3
+    weight: 1
+    maxHealth: 291
+    reward: 145
     isMidBoss: 0
     visualScale: 1
   sequential: 1

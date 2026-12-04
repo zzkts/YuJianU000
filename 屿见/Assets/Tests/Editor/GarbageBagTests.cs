@@ -193,6 +193,35 @@ namespace Yujian.Tests
         }
 
         [Test]
+        public void TransferSpeed_ScalesWithCapacity_FullBagDrainsInFiveSeconds()
+        {
+            // 2026-12-03 规则：速度 = max(表基础速度, 容量 ÷ 5)。
+            // 1 级容量 200，基础 10/s 不够（要 20 秒），必须抬到 200/5 = 40/s
+            Assert.That(bag.TransferPerSecond, Is.EqualTo(40f).Within(0.01f));
+
+            // 升级后速度跟着容量等比走
+            bag.TryUpgrade();
+            Assert.That(bag.TransferPerSecond, Is.EqualTo(bag.Capacity / 5f).Within(0.01f));
+
+            // 高等级容量指数增长，满包耗时仍然锁在 5 秒以内
+            bag.Restore(10, 0);
+            Assert.That(bag.Capacity, Is.GreaterThan(600), "前提：10 级容量应远大于 1 级");
+            Assert.That(bag.Capacity / bag.TransferPerSecond, Is.LessThanOrEqualTo(5.01f),
+                "满包转移必须最多 5 秒——这条是本次需求的验收红线");
+        }
+
+        [Test]
+        public void TransferSpeed_NeverBelowTableBase()
+        {
+            // 容量 ÷ 5 小于表基础速度时，用基础速度，不能比表配置更慢
+            GarbageBagTable fastTable = Track(ScriptableObject.CreateInstance<GarbageBagTable>());
+            fastTable.ConfigureForSetup(200, 1f, 5, 0, 1f, 100f, 19, 49);
+            bag.ConfigureForSetup(fastTable, currency, areas, 1);
+
+            Assert.That(bag.TransferPerSecond, Is.EqualTo(100f).Within(0.01f));
+        }
+
+        [Test]
         public void Restore_ClampsToCapacity()
         {
             bag.Restore(3, 999999);

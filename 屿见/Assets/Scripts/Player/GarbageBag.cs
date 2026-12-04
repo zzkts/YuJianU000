@@ -82,8 +82,29 @@ namespace Yujian.Player
             ? table.GetTransferMode(Level)
             : GarbageBagTransferMode.LongPress;
 
-        /// <summary>每秒转移速度。</summary>
-        public float TransferPerSecond => table != null ? table.TransferPerSecond : 10f;
+        /// <summary>
+        /// 每秒转移速度（2026-12-03 起随容量等比自适应）。
+        ///
+        /// 规则：速度 = max(表里的基础速度, 当前等级容量 ÷ <see cref="MaxTransferSeconds"/>)。
+        /// 容量变（升级 / 换档）速度跟着变，**满包转移恒定最多 5 秒**。
+        ///
+        /// 为什么必须自适应：固定 10 个/秒在 1 级（容量 200）要 20 秒，
+        /// 50 级（容量约 188,000）要 5 个多小时——缰绳变成牢房。
+        /// 容量小时仍用表里的基础速度作下限，不会比原来更慢。
+        ///
+        /// 全工程消费方：GarbageBagUI 的转移协程与飞行图标密度——都读本属性，改这里即可。
+        /// </summary>
+        public float TransferPerSecond
+        {
+            get
+            {
+                float baseSpeed = table != null ? table.TransferPerSecond : 10f;
+                return Mathf.Max(baseSpeed, Capacity / MaxTransferSeconds);
+            }
+        }
+
+        /// <summary>满包转移的最大耗时（秒）。速度按「容量 ÷ 本值」等比折算。</summary>
+        private const float MaxTransferSeconds = 5f;
 
         /// <summary>
         /// 背包是否处于「收集」状态。只有关卡内（区域 = 清洁）为 true——
@@ -129,9 +150,11 @@ namespace Yujian.Player
 
             if (logBagFlow && table != null)
             {
-                // 这行是给调参用的：想知道「我改的速度到底生效没」，看这里打印的数字和资产名
+                // 这行是给调参用的：想知道「我改的速度到底生效没」，看这里打印的数字和资产名。
+                // 速度是自适应值（容量 / 5s），不是表里的基础值，验收时以这里打印的为准。
                 Debug.Log($"[GarbageBag] 等级表「{table.name}」→ 容量 {Capacity}、" +
-                          $"转移速度 {table.TransferPerSecond}/s、方式 {TransferMode.ToChineseName()}。", this);
+                          $"转移速度 {TransferPerSecond:0.#}/s（满包约 {Capacity / TransferPerSecond:0.0} 秒）、" +
+                          $"方式 {TransferMode.ToChineseName()}。", this);
             }
         }
 

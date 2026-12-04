@@ -15,12 +15,12 @@ MonoBehaviour:
   displayName: "\u77F3\u5934"
   itemId: mine_01
   baseAttack: 2.2
-  attackGrowthPerLevel: 1.2
+  attackGrowthPerLevel: 1.5
   attackPerLevel: 1
   goldCostPerLevel: 10
-  goldCostGrowthPerLevel: 1.2
+  goldCostGrowthPerLevel: 1.5
   goldCostIncreasePerLevel: 3
   maxLevel: 999
   milestoneEvery: 10
   milestoneAttackMultiplier: 2
-  milestoneCostMultiplier: 4
+  milestoneCostMultiplier: 2.5

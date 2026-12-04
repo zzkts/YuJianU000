@@ -50,8 +50,9 @@ namespace Yujian.Player
         [SerializeField, Min(1f)] private float upgradeCostGrowth = 1.18f;
 
         [Header("转移")]
-        [Tooltip("每秒从背包转移到岛屿存储站的垃圾数量。基础 10 个/s。" +
-                 "**这是全工程唯一的转移速度来源**，改这里才生效；场景里 GarbageBag 上的 table 只是引用它")]
+        [Tooltip("每秒从背包转移到岛屿存储站的**基础**速度（小容量时用这个）。" +
+                 "2026-12-03 起实际速度 = max(本值, 当前容量 ÷ 5)——容量升级后速度等比放大，" +
+                 "满包转移恒定最多 5 秒。规则在 GarbageBag.TransferPerSecond，改这里只影响下限")]
         [SerializeField, Min(1f)] private float transferPerSecond = 10f;
 
         [Tooltip("长按转移的最高等级。等级 > 该值后改为点击")]

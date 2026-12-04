@@ -27,8 +27,10 @@ namespace Yujian.Prototype
     ///   · 不做随机奖励池——两种瓶子的奖励固定，玩家要能预判捡到什么。
     ///
     /// 状态机：
-    ///   Idle → Drifting（漂向岛心）→ Beached（停岸，开始 90 秒倒计时）→ Consumed / Expired
+    ///   Idle → Drifting（漂向岛心）→ Beached（停岸）→ Consumed / Expired
     ///   漂移中也可以点，点中就开——「必须等它靠岸才能点」只会让玩家等，不会让他更开心。
+    ///   Expired（停岸超时淡出）**只发生在普通瓶上**；特殊事件瓶停岸后永不消失（2026-12-03：
+    ///   它装的是解锁钥匙，过期 = 建筑永久锁死 = 玩家等级与关卡解锁整条链断裂）。
     ///
     /// 关闭方式：删掉挂本组件的 GameObject（或菜单「屿见/原型/漂流瓶/② 关闭并还原」）。
     /// 本类不写任何静态状态，删掉即完全还原。
@@ -104,7 +106,8 @@ namespace Yujian.Prototype
                  "留 120 是因为全随机时约 1/3 的瓶子会停在岛背面，从相机根本看不见——那不是随机，是白做")]
         [SerializeField, Range(0f, 180f)] private float cameraBiasDegrees = 120f;
 
-        [Tooltip("停岸后停留多少秒无人点击就淡出。不惩罚错过，但也不让瓶子堆满屏")]
+        [Tooltip("停岸后停留多少秒无人点击就淡出。**只对普通瓶（金币）生效**——" +
+                 "特殊事件瓶永不过期：它装的是解锁钥匙，消失 = 建筑永久锁死 = 关卡解锁跟着卡住")]
         [SerializeField, Min(5f)] private float dwellSeconds = 90f;
 
         [Header("奖励：解锁特殊建筑")]
@@ -485,18 +488,32 @@ namespace Yujian.Prototype
 
                     if (logFlow)
                     {
-                        Debug.Log("[Bottle] 漂流瓶靠岸，开始 90 秒停留计时。", this);
+                        if (bottle.Kind == BottleKind.Normal)
+                        {
+                            Debug.Log($"[Bottle] 普通瓶靠岸，开始 {dwellSeconds:0} 秒停留计时。", this);
+                        }
+                        else
+                        {
+                            Debug.Log("[Bottle] 特殊事件瓶靠岸，会一直停在岸边直到被拾取（解锁钥匙不消失）。", this);
+                        }
                     }
                 }
 
                 if (bottle.Beached)
                 {
-                    bottle.DwellSeconds += Time.deltaTime;
-
-                    if (bottle.DwellSeconds >= dwellSeconds)
+                    // 2026-12-03 修复：特殊事件瓶（BottleKind.Special）永不参与过期计时。
+                    // 原版两种瓶子共用 dwellSeconds，钥匙瓶 90 秒淡出后建筑永久锁死，
+                    // 连带玩家等级（按建筑数算）上不去、后面的关卡进不去——整条解锁链断裂。
+                    // 停留计时只保留给普通瓶：错过金币瓶不伤进度，留着一点「错过感」。
+                    if (bottle.Kind == BottleKind.Normal)
                     {
-                        Expire(bottle, i);
-                        continue;
+                        bottle.DwellSeconds += Time.deltaTime;
+
+                        if (bottle.DwellSeconds >= dwellSeconds)
+                        {
+                            Expire(bottle, i);
+                            continue;
+                        }
                     }
                 }
                 else if (distance > 0.01f)
