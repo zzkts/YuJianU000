@@ -21,11 +21,8 @@ namespace Yujian.Prototype
     public class PrototypeBoatEnemy : MonoBehaviour
     {
         [Header("数值")]
-        [Tooltip("最大生命值。按「两次成功钩爪打死」标定：单次成功 = 45% 上限，钩中额外 8%")]
+        [Tooltip("最大生命值。按「两次成功钩爪打死」标定：钩中 80 + 重击 450，各两轮")]
         [SerializeField] private float maxHealth = 1000f;
-
-        [Tooltip("钩爪命中瞬间的伤害（占总血量比例），给玩家一个「钩住了」的即时反馈")]
-        [SerializeField, Range(0f, 0.5f)] private float hookDamageRatio = 0.08f;
 
         [Tooltip("攻击槽充满后的大额伤害（占总血量比例）")]
         [SerializeField, Range(0f, 1f)] private float smashDamageRatio = 0.45f;
@@ -61,21 +58,42 @@ namespace Yujian.Prototype
         /// <summary>是否还能被钩住。钩爪发射前会问它。</summary>
         public bool IsAlive => !dead && currentHealth > 0f;
 
+        /// <summary>最大生命值。渔网等「按比例造成伤害」的来源需要它。</summary>
+        public float MaxHealth => maxHealth;
+
+        /// <summary>
+        /// 水平半径，供船体碰撞用。
+        /// 取碰撞盒宽度的一半再乘 0.9：方形盒的外接圆（×1.41）太胖，
+        /// 用内切圆又会让船头插进去一点，0.9 是两者之间手感较好的值。
+        /// </summary>
+        public float BodyRadius =>
+            Mathf.Max(Mathf.Abs(transform.localScale.x), Mathf.Abs(transform.localScale.z)) * 0.5f * 0.9f;
+
         /// <summary>当前血量比例，供 HUD 显示。</summary>
         public float HealthRatio => maxHealth > 0f ? Mathf.Clamp01(currentHealth / maxHealth) : 0f;
-
-        /// <summary>钩爪命中时的一次性伤害。</summary>
-        public float HookDamage => maxHealth * hookDamageRatio;
 
         /// <summary>攻击槽充满后的大额伤害。</summary>
         public float SmashDamage => maxHealth * smashDamageRatio;
 
         private void Awake()
         {
+            // 层由组件自己保证，不依赖生成它的代码记得设：
+            // 钩爪靠图层判定目标，漏设一次就变成「看得见却钩不到」，排查起来很费时间。
+            gameObject.layer = PrototypeBoatLayers.Enemy;
+
             spawnPosition = transform.position;
             currentHealth = maxHealth;
             bobPhase = Random.Range(0f, Mathf.PI * 2f);
             BuildVisual();
+        }
+
+        /// <summary>编辑期也把层纠正过来，省得场景里遗留一批 Default 层的怪。</summary>
+        private void OnValidate()
+        {
+            if (!Application.isPlaying)
+            {
+                gameObject.layer = PrototypeBoatLayers.Enemy;
+            }
         }
 
         private void BuildVisual()
@@ -89,23 +107,13 @@ namespace Yujian.Prototype
 
             if (meshRenderer != null)
             {
-                // 用实例化材质，避免把共享材质改花（原型里几只怪共用同一个 Shader）
-                material = new Material(meshRenderer.sharedMaterial)
-                {
-                    name = "BoatEnemyRuntime",
-                };
+                // 每只怪各自一份材质：改一只的颜色不会把全部一起改掉
+                material = PrototypeBoatMaterials.Tint(meshRenderer.sharedMaterial, bodyColor, "BoatEnemyRuntime");
 
-                if (material.HasProperty("_BaseColor"))
+                if (material != null)
                 {
-                    material.SetColor("_BaseColor", bodyColor);
+                    meshRenderer.sharedMaterial = material;
                 }
-
-                if (material.HasProperty("_Color"))
-                {
-                    material.SetColor("_Color", bodyColor);
-                }
-
-                meshRenderer.sharedMaterial = material;
             }
         }
 
@@ -164,6 +172,16 @@ namespace Yujian.Prototype
             return true;
         }
 
+        /// <summary>
+        /// 被渔网打破：这是「伤害」不是「回收」。
+        /// **聚合体本身不可回收**，只能被打碎；碎掉之后掉出来的可回收垃圾才是渔网该收的东西。
+        /// 所以这里转调 <see cref="TakeDamage"/>，和其他伤害走同一条死亡路径。
+        /// </summary>
+        public bool BreakByNet(float amount)
+        {
+            return TakeDamage(amount);
+        }
+
         private void ApplyColor(Color color)
         {
             if (material == null)
@@ -186,6 +204,12 @@ namespace Yujian.Prototype
         {
             dead = true;
             respawnTimer = respawnSeconds;
+
+            // 碎了就把可回收垃圾散出来。聚合体本身不可回收，它只是「壳」。
+            if (PrototypeBoatCombat.Instance != null)
+            {
+                PrototypeBoatCombat.Instance.SpawnLootForEnemy(transform.position);
+            }
 
             if (meshRenderer != null)
             {
