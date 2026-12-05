@@ -85,6 +85,9 @@ namespace Yujian.Building
         private bool warnedAboutBadFootprint;
         private bool warnedAboutMissingGrid;
 
+        /// <summary>下一次允许打印「蓝图被 UI 挡住」诊断日志的时间（unscaledTime）。</summary>
+        private float nextBlockedUiLogTime;
+
         /// <summary>当前吸附位置属于哪个蓝图。换蓝图时必须丢弃旧位置，避免把新蓝图落到上一座的位置。</summary>
         private BuildingBlueprint posedBlueprint;
 
@@ -240,6 +243,7 @@ namespace Yujian.Building
             // 保留上一帧的吸附位置，手指松开后按钮仍可点
             if (IsPointerOverUI(screenPosition))
             {
+                LogBlockedByUI(screenPosition);
                 return;
             }
 
@@ -600,6 +604,23 @@ namespace Yujian.Building
             }
 
             return PointerOverUI.IsOver(screenPosition, this, ref warnedAboutMissingEventSystem);
+        }
+
+        /// <summary>
+        /// 蓝图被 UI 挡住时打一条不超过 1.5 秒一次的诊断日志，说明挡住它的具体是哪个界面。
+        /// 玩家把蓝图拖向战场上被面板盖住的位置时，这条日志是唯一能看出「到底是谁挡住」的线索。
+        /// </summary>
+        private void LogBlockedByUI(Vector2 screenPosition)
+        {
+            if (!logBlockedPlacements || Time.unscaledTime < nextBlockedUiLogTime)
+            {
+                return;
+            }
+
+            nextBlockedUiLogTime = Time.unscaledTime + 1.5f;
+            Debug.LogWarning("[BuildingPlacement] 蓝图被 UI 挡住、指针停在：" +
+                             PointerOverUI.DescribeTop(screenPosition) +
+                             "。若这不是 ×/√ 或建筑栏，请把这条日志发给开发者。", this);
         }
     }
 }

@@ -43,6 +43,10 @@ namespace Yujian.UI
         [Tooltip("玩家等级。等级变化时刷新按钮状态")]
         [SerializeField] private PlayerLevel playerLevel;
 
+        [Tooltip("玩家金币。金币到账 / 花费时刷新按钮状态。" +
+                 "回收站持续产金币时，按钮就是从「金币不足」变回可点的")]
+        [SerializeField] private PlayerCurrency currency;
+
         [Tooltip("里程碑进度。用来把主要建筑归入「特殊」分组")]
         [SerializeField] private MilestoneProgress milestones;
 
@@ -228,6 +232,13 @@ namespace Yujian.UI
                 playerLevel = Object.FindFirstObjectByType<PlayerLevel>();
             }
 
+            // 金币余额变了要刷新按钮：回收站持续产金币时，建筑栏不能一直停在「金币不足」。
+            // 和 HUD / 建筑判定读的是同一个 PlayerCurrency 组件。
+            if (currency == null)
+            {
+                currency = Object.FindFirstObjectByType<PlayerCurrency>();
+            }
+
             if (milestones == null)
             {
                 milestones = Object.FindFirstObjectByType<MilestoneProgress>();
@@ -272,6 +283,11 @@ namespace Yujian.UI
                 playerLevel.OnLevelChanged += HandleLevelChanged;
             }
 
+            if (currency != null)
+            {
+                currency.OnMoneyChanged += HandleMoneyChanged;
+            }
+
             if (buildingManager != null)
             {
                 buildingManager.OnBlueprintClosed += HandleBlueprintClosed;
@@ -301,6 +317,11 @@ namespace Yujian.UI
                 playerLevel.OnLevelChanged -= HandleLevelChanged;
             }
 
+            if (currency != null)
+            {
+                currency.OnMoneyChanged -= HandleMoneyChanged;
+            }
+
             if (buildingManager != null)
             {
                 buildingManager.OnBlueprintClosed -= HandleBlueprintClosed;
@@ -319,6 +340,12 @@ namespace Yujian.UI
         }
 
         private void HandleLevelChanged(int level)
+        {
+            MarkDirty();
+        }
+
+        /// <summary>金币到账 / 花费：下一帧重算每个按钮的价格与可点状态。</summary>
+        private void HandleMoneyChanged(int money)
         {
             MarkDirty();
         }

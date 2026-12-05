@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Yujian.Building;
+using Yujian.Core;
 using Yujian.Shop;
 
 namespace Yujian.UI
@@ -104,12 +105,22 @@ namespace Yujian.UI
         /// <summary>上一次是否处于金币建造模式，用来发现运行时切换模式并重建条目。</summary>
         private bool lastGoldMode;
 
+        /// <summary>
+        /// 金币建造模式下用来让鼠标穿透面板的 CanvasGroup。
+        /// 面板挡在屏幕上时，它会把「点在 UI 上」算进去，蓝图一到这块区域就冻结、点不了 √，
+        /// 于是面板覆盖的地面明明可建却放不下去。金币模式下面板没有可点内容，可以直接放行。
+        /// </summary>
+        private CanvasGroup inputPassthroughGroup;
+
         /// <summary>拖拽残影的父物体。MaterialDragItem 会读它。</summary>
         public RectTransform GhostParent => ghostParent;
 
         private void Awake()
         {
             lastGoldMode = construction != null && construction.UsesGoldPurchase;
+
+            // 进场就按当前模式摆好「吃不吃鼠标」，避免第一帧还挡着
+            ApplyPanelInputMode(lastGoldMode);
 
             if (panelRoot == gameObject)
             {
@@ -220,6 +231,46 @@ namespace Yujian.UI
         private void OnDestroy()
         {
             UnwireButtons();
+
+            // 面板销毁后把静态排除表里的引用也摘掉，避免留下已销毁对象
+            PointerOverUI.SetIgnored(gameObject, false);
+        }
+
+        /// <summary>
+        /// 金币建造模式下把面板的射线接收关掉，让鼠标穿透到地面：
+        /// 玩家可以直接在面板覆盖的区域拖动蓝图、点 √ 落位，不再被面板冻结。
+        ///
+        /// 为什么只在金币模式：原料模式的面板里有可拖拽的材料条目，关掉就拖不了了。
+        /// 金币模式下面板只剩标题与状态文字，旧的两个按钮也已经被隐藏，穿透不会丢掉任何可点内容。
+        /// </summary>
+        private void ApplyPanelInputMode(bool goldMode)
+        {
+            if (inputPassthroughGroup == null)
+            {
+                inputPassthroughGroup = GetComponent<CanvasGroup>();
+
+                if (inputPassthroughGroup == null)
+                {
+                    // 加在面板根物体上：整棵子树（背景、文字、条目）一起受 blocksRaycasts 控制
+                    inputPassthroughGroup = gameObject.AddComponent<CanvasGroup>();
+                }
+            }
+
+            bool interactive = !goldMode;
+
+            if (inputPassthroughGroup.blocksRaycasts != interactive)
+            {
+                inputPassthroughGroup.blocksRaycasts = interactive;
+            }
+
+            if (inputPassthroughGroup.interactable != interactive)
+            {
+                inputPassthroughGroup.interactable = interactive;
+            }
+
+            // 双保险：即使别的脚本（UIPanel / 滑动过渡）把 blocksRaycasts 又改回 true，
+            // 建造判定也会跳过整块面板，蓝图仍能拖进它覆盖的区域。
+            Yujian.Core.PointerOverUI.SetIgnored(gameObject, !interactive);
         }
 
         private void Update()
@@ -269,6 +320,8 @@ namespace Yujian.UI
 
             // 运行时切换了建造模式（原料 ↔ 金币）就重建条目，避免面板残留旧模式的条目
             bool goldMode = construction != null && construction.UsesGoldPurchase;
+
+            ApplyPanelInputMode(goldMode);
 
             if (goldMode != lastGoldMode)
             {

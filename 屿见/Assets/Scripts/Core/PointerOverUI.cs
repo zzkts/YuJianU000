@@ -21,7 +21,40 @@ namespace Yujian.Core
         // 复用一个列表，避免每次点击都分配。UI 射线只在点击 / 拖拽开始时调用，频率极低
         private static readonly List<RaycastResult> results = new List<RaycastResult>();
 
-        /// <summary>屏幕坐标是否落在任意 UI 上。没有 EventSystem 时返回 false（视为没有 UI 吃点击）。</summary>
+        /// <summary>
+        /// 被主动排除的 UI 根（连同子树）。用于「面板挡在战场上，但仍要能把建筑放到它后面」：
+        /// 例如金币建造模式下只剩标题与价格、没有任何可点内容的建造面板。
+        /// 只影响本类，不影响 EventSystem 本身——按钮该响应照常响应。
+        /// </summary>
+        private static readonly List<GameObject> ignoredRoots = new List<GameObject>();
+
+        /// <summary>
+        /// 把一个 UI 根（含子树）从「点在 UI 上」的判定里排除 / 恢复。
+        /// 重复调用同一个值没有副作用；根为空时忽略。
+        /// </summary>
+        public static void SetIgnored(GameObject root, bool ignored)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            int index = ignoredRoots.IndexOf(root);
+
+            if (ignored)
+            {
+                if (index < 0)
+                {
+                    ignoredRoots.Add(root);
+                }
+            }
+            else if (index >= 0)
+            {
+                ignoredRoots.RemoveAt(index);
+            }
+        }
+
+        /// <summary>屏幕坐标是否落在任意 UI 上（被排除的根不算）。没有 EventSystem 时返回 false。</summary>
         public static bool IsOver(Vector2 screenPosition)
         {
             EventSystem eventSystem = EventSystem.current;
@@ -31,14 +64,7 @@ namespace Yujian.Core
                 return false;
             }
 
-            PointerEventData eventData = new PointerEventData(eventSystem)
-            {
-                position = screenPosition,
-            };
-
-            results.Clear();
-            eventSystem.RaycastAll(eventData, results);
-            return results.Count > 0;
+            return RaycastHasHit(eventSystem, screenPosition);
         }
 
         /// <summary>
@@ -66,6 +92,22 @@ namespace Yujian.Core
                 return false;
             }
 
+            return RaycastHasHit(eventSystem, screenPosition);
+        }
+
+        /// <summary>
+        /// 当前屏幕坐标下最顶层的 UI 名称，用于排查「蓝图被 UI 挡住」。
+        /// 没有命中返回“没有命中任何 UI”；命中的是已排除的根时会在后面标注。
+        /// </summary>
+        public static string DescribeTop(Vector2 screenPosition)
+        {
+            EventSystem eventSystem = EventSystem.current;
+
+            if (eventSystem == null)
+            {
+                return "没有 EventSystem";
+            }
+
             PointerEventData eventData = new PointerEventData(eventSystem)
             {
                 position = screenPosition,
@@ -73,7 +115,81 @@ namespace Yujian.Core
 
             results.Clear();
             eventSystem.RaycastAll(eventData, results);
-            return results.Count > 0;
+
+            if (results.Count == 0)
+            {
+                return "没有命中任何 UI";
+            }
+
+            GameObject top = results[0].gameObject;
+
+            if (top == null)
+            {
+                return "命中了已销毁的 UI 对象";
+            }
+
+            return BuildPath(top.transform) + (IsIgnored(top) ? "（已排除，不挡建造）" : string.Empty);
+        }
+
+        private static bool RaycastHasHit(EventSystem eventSystem, Vector2 screenPosition)
+        {
+            PointerEventData eventData = new PointerEventData(eventSystem)
+            {
+                position = screenPosition,
+            };
+
+            results.Clear();
+            eventSystem.RaycastAll(eventData, results);
+
+            for (int i = 0; i < results.Count; i++)
+            {
+                if (!IsIgnored(results[i].gameObject))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsIgnored(GameObject target)
+        {
+            if (target == null)
+            {
+                return false;
+            }
+
+            // 倒序遍历：被排除的根通常很少，后加入的往往是当前最关心的那个
+            for (int i = ignoredRoots.Count - 1; i >= 0; i--)
+            {
+                GameObject root = ignoredRoots[i];
+
+                if (root == null)
+                {
+                    ignoredRoots.RemoveAt(i);
+                    continue;
+                }
+
+                if (target == root || target.transform.IsChildOf(root.transform))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string BuildPath(Transform transform)
+        {
+            string path = transform.name;
+
+            while (transform.parent != null)
+            {
+                transform = transform.parent;
+                path = transform.name + "/" + path;
+            }
+
+            return path;
         }
     }
 }
