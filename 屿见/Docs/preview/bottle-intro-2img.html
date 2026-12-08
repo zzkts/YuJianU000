@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>漂流瓶介绍 · 11 + 22 双图预览</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #1b1d24;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px; box-sizing: border-box;
+  }
+  .stage { width: 640px; height: 480px; position: relative; }
+  .panel {
+    position: absolute; inset: 0;
+    background: rgba(18, 20, 28, 0.96);
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.05);
+  }
+  .title {
+    position: absolute; left: 32px; right: 32px; top: 26px; height: 54px;
+    display: flex; align-items: center;
+    font-size: 28px; color: #ffdb8c;
+  }
+  .img {
+    position: absolute; top: 96px; width: 240px; height: 135px;
+    object-fit: contain;
+  }
+  .img1 { left: 68px; }
+  .img2 { left: 332px; }
+  .body {
+    position: absolute; left: 32px; right: 32px; top: 300px; bottom: 90px;
+    font-size: 19px; line-height: 1.62; color: #dbe0eb; white-space: pre-wrap;
+  }
+  .reward { color: #ffdb8c; }
+  .button {
+    position: absolute; left: 220px; top: 404px; width: 200px; height: 52px;
+    border-radius: 10px; background: rgba(255, 219, 140, 0.22);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: #ffdb8c;
+  }
+  .note { max-width: 640px; font-size: 13px; line-height: 1.7; color: #8b93a3; }
+  .note b { color: #c9d1e0; font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="panel">
+      <div class="title">海图与来信</div>
+      <img class="img img1" src="../Assets/Pictures/11.png" alt="11.png">
+      <img class="img img2" src="../Assets/Pictures/22.png" alt="22.png">
+      <div class="body">瓶子里有两张东西：一张画着岛屿轮廓的海图，和一封写到一半的信。
+信上说，北边那片暗礁下面还有东西。
+
+<span class="reward">演示：两张图并排（原型）</span></div>
+      <div class="button">确认</div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>尺寸与代码一致</b>：面板 640×480，图槽 240×135，左右各偏 124px，距顶 96px；标题 28px，正文 19px，按钮 200×52。
+    <br><b>11.png</b> 是 633×548（约 4:3.5），按 keep-aspect 放进 16:9 槽 → 左右留边；<b>22.png</b> 正好 16:9，铺满。
+  </div>
+</body>
+</html>

@@ -57,8 +57,18 @@ namespace Yujian.Prototype
             public PrototypeBottleView View;
             public BottleKind Kind;
             public bool Beached;
+
+            /// <summary>故事标签。空 = 只按种类挑内容。</summary>
+            public string Tag;
             public float DwellSeconds;
         }
+
+        [Header("介绍内容（数据驱动）")]
+        [Tooltip("按种类随机取一份介绍内容。留空则用内置兜底文案")]
+        [SerializeField] private BottleContentLibrary contentLibrary;
+
+        [Tooltip("介绍界面的版式（面板尺寸 / 配图大小 / 字号 / 颜色）。留空用内置默认值")]
+        [SerializeField] private BottleIntroLayout introLayout;
 
         [Header("依赖（留空自动查找）")]
         [SerializeField] private GameAreaController areas;
@@ -146,6 +156,9 @@ namespace Yujian.Prototype
         [SerializeField] private bool logFlow = true;
 
         private readonly List<Bottle> bottles = new List<Bottle>();
+
+        /// <summary>开瓶后弹的介绍界面。</summary>
+        private PrototypeBottleIntroUI intro;
         private InputAction clickAction;
         private GameArea lastArea;
         private bool hasLastArea;
@@ -164,6 +177,9 @@ namespace Yujian.Prototype
         private float waterY = -1.4f;
 
         /// <summary>这次运行一共开过几个瓶子，供调试面板读。</summary>
+        /// <summary>屏幕上还在漂的瓶子数量（开发者面板显示用）。</summary>
+        public int AliveCount => bottles.Count;
+
         public int OpenedCount { get; private set; }
 
         /// <summary>这次运行一共错过几个（停岸超时）。A/B 两个失败信号里，B 靠它判断。</summary>
@@ -173,6 +189,28 @@ namespace Yujian.Prototype
         {
             ResolveDependencies();
             RefreshSpace();
+
+            // 介绍界面：**优先用场景里摆好的模板**（菜单「⑩ 生成可编辑的介绍界面」），
+            // 那样策划能直接在 Scene 视图里拖控件；场景里没有才在自身上补一个运行时自建的。
+            intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
+
+            if (intro == null)
+            {
+                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
+            }
+
+            if (GetComponent<PrototypeBottleDevPanel>() == null)
+            {
+                gameObject.AddComponent<PrototypeBottleDevPanel>();
+            }
+
+            if (intro != null)
+            {
+                intro.ApplyLayout(introLayout);
+
+                // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
+                intro.HideImmediate();
+            }
 
             // 静态账本可能在上一次运行里留了东西（关闭域重载时尤其明显），先清再灌。
             PrototypeBottleUnlock.ResetAll();
@@ -391,7 +429,47 @@ namespace Yujian.Prototype
         }
 
         /// <summary>按当前在场数量与半径生成一个瓶子。返回是否真的生成了。</summary>
-        public bool TrySpawn(string reason, BottleKind kind = BottleKind.Special)
+        /// <summary>
+        /// 弹开瓶介绍——**这是开瓶时唯一的界面**。
+        /// 内容库里没有对应项时退回内置文案；连弹窗组件都没有时才退回 Toast（保底不静默）。
+        /// </summary>
+        private void ShowIntro(BottleKind kind, string tag, string rewardLine)
+        {
+            if (intro != null)
+            {
+                BottleContentData content = contentLibrary != null ? contentLibrary.Pick(kind, tag) : null;
+                intro.Show(content, kind, rewardLine);
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(rewardLine))
+            {
+                ToastUI.Show(rewardLine, 2.0f);
+            }
+        }
+
+        /// <summary>清掉屏幕上所有瓶子（开发者面板「3」用）。</summary>
+        public void ClearAll(string reason)
+        {
+            for (int i = bottles.Count - 1; i >= 0; i--)
+            {
+                Bottle bottle = bottles[i];
+
+                if (bottle.View != null)
+                {
+                    Destroy(bottle.View.gameObject);
+                }
+            }
+
+            bottles.Clear();
+
+            if (logFlow)
+            {
+                Debug.Log($"[Bottle] 清空全部瓶子（{reason}）。", this);
+            }
+        }
+
+        public bool TrySpawn(string reason, BottleKind kind = BottleKind.Special, string tag = null)
         {
             if (bottles.Count >= maxOnScreen)
             {
@@ -411,7 +489,7 @@ namespace Yujian.Prototype
             view.Configure(isNormal ? normalBottleColor : bottleColor, bottleScale);
             view.SetWaterLine(waterY);
 
-            Bottle bottle = new Bottle { View = view, Kind = kind };
+            Bottle bottle = new Bottle { View = view, Kind = kind, Tag = tag };
             bottles.Add(bottle);
 
             if (logFlow)
@@ -628,35 +706,38 @@ namespace Yujian.Prototype
                 Destroy(bottle.View.gameObject, 0.5f);
             }
 
+            // 先结算，拿到「这一瓶给了什么」的一句话，再一次性展示。
+            // 以前是「结算时各自弹 Toast」，弹窗一加就变成两层 UI——这里收成一层。
+            string rewardLine = ResolveReward(bottle, position);
+            ShowIntro(bottle.Kind, bottle.Tag, rewardLine);
+        }
+
+        /// <summary>结算奖励并返回一行说明。副作用（加钱/解锁/给故事）都在这里发生。</summary>
+        private string ResolveReward(Bottle bottle, Vector3 position)
+        {
             // 普通瓶：只给金币，永远不解锁建筑。
             // 两种瓶子的奖励不能串味，否则玩家会开始「挑瓶子」——而他应该两个都想捡。
             if (bottle.Kind == BottleKind.Normal)
             {
-                GrantNormalCoins();
-                return;
+                return GrantNormalCoins();
             }
 
             // 特殊事件瓶：先解锁特殊建筑，锁表空了才退回故事 / 金币。
             // 一瓶子只解锁一次——不做「随机解锁一座」，因为玩家看不出进度，也不知道自己该期待什么。
             if (PrototypeBottleUnlock.TryUnlockNext(out BuildingData unlockedBuilding))
             {
-                ToastUI.Show($"漂流瓶里是一把钥匙：「{unlockedBuilding.BuildingName}」已解锁", 2.4f);
-
-                Debug.Log($"[Bottle] 解锁建筑「{unlockedBuilding.BuildingName}」，" +
-                          $"还剩 {PrototypeBottleUnlock.RemainingCount} 座。", unlockedBuilding);
-
                 if (logFlow)
                 {
-                    Debug.Log($"[Bottle] 开瓶：解锁建筑。累计开过 {OpenedCount} 个，错过 {ExpiredCount} 个。", this);
+                    Debug.Log($"[Bottle] 解锁建筑「{unlockedBuilding.BuildingName}」，" +
+                              $"还剩 {PrototypeBottleUnlock.RemainingCount} 座。", unlockedBuilding);
                 }
 
-                return;
+                return $"漂流瓶里是一把钥匙：「{unlockedBuilding.BuildingName}」已解锁";
             }
 
             if (!fallbackRewardWhenAllUnlocked)
             {
-                ToastUI.Show("漂流瓶是空的（建筑已全部解锁）", 1.6f);
-                return;
+                return "漂流瓶是空的（建筑已全部解锁）";
             }
 
             bool story = firstBottleAlwaysStory && !grantedStory;
@@ -670,28 +751,31 @@ namespace Yujian.Prototype
             {
                 grantedStory = true;
                 CulturalFragmentDropper.GrantAt(position + Vector3.up * 2.5f);
-                ToastUI.Show("漂流瓶里是一张写着故事的纸条", 1.6f);
-            }
-            else
-            {
-                int coins = ComputeCoinReward();
 
-                if (currency != null)
+                if (logFlow)
                 {
-                    currency.AddMoney(coins);
-                    ToastUI.Show($"漂流瓶里有 {coins} 金币", 1.6f);
+                    Debug.Log($"[Bottle] 开瓶：文化故事。累计开过 {OpenedCount} 个，错过 {ExpiredCount} 个。", this);
                 }
-                else
-                {
-                    Debug.LogWarning("[Bottle] 找不到 PlayerCurrency，金币奖励没有发出去。", this);
-                }
+
+                return "漂流瓶里是一张写着故事的纸条";
             }
+
+            int coins = ComputeCoinReward();
+
+            if (currency == null)
+            {
+                Debug.LogWarning("[Bottle] 找不到 PlayerCurrency，金币奖励没有发出去。", this);
+                return "漂流瓶里什么都没有";
+            }
+
+            currency.AddMoney(coins);
 
             if (logFlow)
             {
-                Debug.Log($"[Bottle] 开瓶：{(story ? "文化故事" : "金币")}。累计开过 {OpenedCount} 个，" +
-                          $"错过 {ExpiredCount} 个。", this);
+                Debug.Log($"[Bottle] 开瓶：金币 +{coins}。累计开过 {OpenedCount} 个，错过 {ExpiredCount} 个。", this);
             }
+
+            return $"漂流瓶里有 {coins} 金币";
         }
 
         /// <summary>
@@ -718,23 +802,24 @@ namespace Yujian.Prototype
         /// 普通瓶：直接发一大笔金币。
         /// 不做额外演出——奖励越重，越不需要特效，玩家看到数字就够了。
         /// </summary>
-        private void GrantNormalCoins()
+        private string GrantNormalCoins()
         {
             int coins = ComputeNormalCoinReward();
 
             if (currency == null)
             {
                 Debug.LogWarning("[Bottle] 找不到 PlayerCurrency，普通瓶的金币没发出去。", this);
-                return;
+                return "漂流瓶里什么都没有";
             }
 
             currency.AddMoney(coins);
-            ToastUI.Show($"漂流瓶里是 {coins} 金币", 2.2f);
 
             if (logFlow)
             {
                 Debug.Log($"[Bottle] 开瓶：普通瓶，+{coins} 金币（当前 {currency.CurrentMoney}）。", this);
             }
+
+            return $"漂流瓶里是 {coins} 金币";
         }
 
         /// <summary>
@@ -880,6 +965,28 @@ namespace Yujian.Prototype
         {
             ResolveDependencies();
             RefreshSpace();
+
+            // 介绍界面：**优先用场景里摆好的模板**（菜单「⑩ 生成可编辑的介绍界面」），
+            // 那样策划能直接在 Scene 视图里拖控件；场景里没有才在自身上补一个运行时自建的。
+            intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
+
+            if (intro == null)
+            {
+                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
+            }
+
+            if (GetComponent<PrototypeBottleDevPanel>() == null)
+            {
+                gameObject.AddComponent<PrototypeBottleDevPanel>();
+            }
+
+            if (intro != null)
+            {
+                intro.ApplyLayout(introLayout);
+
+                // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
+                intro.HideImmediate();
+            }
             TrySpawn("手动测试");
         }
 
@@ -888,6 +995,28 @@ namespace Yujian.Prototype
         {
             ResolveDependencies();
             RefreshSpace();
+
+            // 介绍界面：**优先用场景里摆好的模板**（菜单「⑩ 生成可编辑的介绍界面」），
+            // 那样策划能直接在 Scene 视图里拖控件；场景里没有才在自身上补一个运行时自建的。
+            intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
+
+            if (intro == null)
+            {
+                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
+            }
+
+            if (GetComponent<PrototypeBottleDevPanel>() == null)
+            {
+                gameObject.AddComponent<PrototypeBottleDevPanel>();
+            }
+
+            if (intro != null)
+            {
+                intro.ApplyLayout(introLayout);
+
+                // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
+                intro.HideImmediate();
+            }
             TrySpawn("手动测试（普通瓶）", BottleKind.Normal);
         }
 
