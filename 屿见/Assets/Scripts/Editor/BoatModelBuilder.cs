@@ -36,6 +36,11 @@ namespace Yujian.EditorTools
                 return;
             }
 
+            if (!RequireTestScene("小船模型"))
+            {
+                return;
+            }
+
             if (Build())
             {
                 EditorUtility.DisplayDialog("小船模型",
@@ -45,6 +50,222 @@ namespace Yujian.EditorTools
                     "选中 Boat 可以看到全部零件，脚本挂在它上面。\n" +
                     "场景已保存。", "好");
             }
+        }
+
+        /// <summary>
+        /// 放一个海战出口：船开进港口 3 米内停 3 秒就撤回岛屿建筑系统。
+        /// 有港口物体时放在港口上，否则退回海岛角落。
+        ///
+        /// 位置按 <see cref="Yujian.Island.IslandDefinition.BuildableCenter"/> 推：
+        /// 可建造区是中心 ±44 米，取右前角再往外 8 米落在水面上（岛体本身不能开船）。
+        /// 建完可以自由拖动 —— 这只是个起点建议。
+        /// </summary>
+        [MenuItem("屿见/原型/开船战斗/⑤ 创建海战出口（港口）", false, 564)]
+        public static void CreateExitGate()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("海战出口", "请先退出 Play Mode。", "知道了");
+                return;
+            }
+
+            if (!RequireTestScene("海战出口"))
+            {
+                return;
+            }
+
+            Scene scene = SceneManager.GetActiveScene();
+
+            if (!scene.IsValid() || string.IsNullOrEmpty(scene.path))
+            {
+                return;
+            }
+
+            Yujian.Island.IslandDefinition island =
+                Object.FindFirstObjectByType<Yujian.Island.IslandDefinition>(FindObjectsInactive.Include);
+
+            Vector3 center = island != null ? island.BuildableCenter : Vector3.zero;
+            float waterY = island != null ? island.WaterLevel : -1.4f;
+
+            // 有港口就放在港口上（判定中心默认跟随港口），没有才退回右前角：
+            // 可建造区是 ±44，再往外 8 米，避免落在岛体里开不进去
+            Yujian.Prototype.PrototypePortEntrance port =
+                Object.FindFirstObjectByType<Yujian.Prototype.PrototypePortEntrance>(FindObjectsInactive.Include);
+
+            Vector3 position = port != null
+                ? port.transform.position
+                : center + new Vector3(52f, 0f, -52f);
+
+            position.y = waterY;
+
+            Transform existing = null;
+            PrototypeBattleExitGate[] gates = Object.FindObjectsByType<PrototypeBattleExitGate>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            if (gates.Length > 0)
+            {
+                existing = gates[0].transform;
+                Selection.activeGameObject = existing.gameObject;
+                EditorGUIUtility.PingObject(existing.gameObject);
+
+                Debug.Log("[BattleExit] 场景里已经有出口，已选中，没有重复创建。", existing);
+                return;
+            }
+
+            GameObject gateObject = new GameObject("BattleExitGate");
+            gateObject.transform.position = position;
+            gateObject.AddComponent<PrototypeBattleExitGate>();
+
+            Undo.RegisterCreatedObjectUndo(gateObject, "Create Battle Exit Gate");
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            Selection.activeGameObject = gateObject;
+
+            Debug.Log($"[BattleExit] 已在 {position} 创建出口（半径 3 米 / 停留 3 秒）。" +
+                      "判定中心默认跟随港口；想用这个物体自己的位置，把 Anchor To Port 关掉。" + " Scene 视图里能看到判定球。", gateObject);
+        }
+
+        /// <summary>
+        /// 在港口旁边创建一个「工作间」实体：岛屿阶段点它打开钩爪配置 / 强化面板。
+        /// 名字固定为「工作间」，因为需求里就是这么指的。
+        /// </summary>
+        [MenuItem("屿见/原型/开船战斗/⑨ 创建工作间", false, 567)]
+        public static void CreateWorkbench()
+        {
+            if (Application.isPlaying)
+            {
+                EditorUtility.DisplayDialog("工作间", "请先退出 Play Mode。", "知道了");
+                return;
+            }
+
+            if (!RequireTestScene("工作间"))
+            {
+                return;
+            }
+
+            Scene scene = SceneManager.GetActiveScene();
+
+            if (!scene.IsValid() || string.IsNullOrEmpty(scene.path))
+            {
+                return;
+            }
+
+            PrototypeGrappleWorkbench existing = Object.FindFirstObjectByType<PrototypeGrappleWorkbench>(
+                FindObjectsInactive.Include);
+
+            if (existing != null)
+            {
+                Selection.activeGameObject = existing.gameObject;
+                EditorGUIUtility.PingObject(existing.gameObject);
+                Debug.Log("[Workbench] 场景里已经有工作间，已选中，没有重复创建。", existing);
+                return;
+            }
+
+            Yujian.Prototype.PrototypePortEntrance port =
+                Object.FindFirstObjectByType<Yujian.Prototype.PrototypePortEntrance>(FindObjectsInactive.Include);
+
+            Yujian.Island.IslandDefinition island =
+                Object.FindFirstObjectByType<Yujian.Island.IslandDefinition>(FindObjectsInactive.Include);
+
+            Vector3 position = port != null
+                ? port.transform.position + new Vector3(6f, 0f, 6f)
+                : (island != null ? island.BuildableCenter : Vector3.zero) + new Vector3(40f, 0f, -40f);
+
+            position.y = (island != null ? island.WaterLevel : -1.4f) + 1.2f;
+
+            GameObject workbench = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            workbench.name = "工作间";
+            workbench.transform.position = position;
+            workbench.transform.localScale = new Vector3(2.4f, 2.4f, 2.4f);
+
+            MeshRenderer workbenchRenderer = workbench.GetComponent<MeshRenderer>();
+
+            if (workbenchRenderer != null)
+            {
+                workbenchRenderer.sharedMaterial =
+                    Yujian.Prototype.PrototypeBoatMaterials.CreateLit(new Color(0.55f, 0.42f, 0.28f), "Workbench");
+            }
+
+            workbench.AddComponent<Yujian.Prototype.PrototypeGrappleWorkbench>();
+
+            Undo.RegisterCreatedObjectUndo(workbench, "Create Workbench");
+            EditorSceneManager.MarkSceneDirty(scene);
+
+            Selection.activeGameObject = workbench;
+
+            Debug.Log("[Workbench] 已创建工作间。它自带 BoxCollider（点击判定靠它），" +
+                      "可以直接拖动摆位置；岛屿阶段鼠标点击即打开钩爪配置 / 强化面板。", workbench);
+        }
+
+        /// <summary>
+        /// 给**选中的港口物体**挂上入口脚本。
+        ///
+        /// 会自动补一个 BoxCollider（按模型包围盒撑开）——没有碰撞体射线就打不到，
+        /// 表现是「点港口完全没反应」，而且不会报任何错，最难查。
+        /// </summary>
+        [MenuItem("屿见/原型/开船战斗/⑥ 给选中物体挂港口入口", false, 566)]
+        public static void AttachPortEntrance()
+        {
+            if (!RequireTestScene("港口入口"))
+            {
+                return;
+            }
+
+            GameObject selected = Selection.activeGameObject;
+
+            if (selected == null)
+            {
+                EditorUtility.DisplayDialog("港口入口",
+                    "先在 Hierarchy 里选中你做好的港口物体，再点这个菜单。", "知道了");
+                return;
+            }
+
+            if (selected.GetComponent<PrototypePortEntrance>() != null)
+            {
+                EditorUtility.DisplayDialog("港口入口",
+                    $"「{selected.name}」已经有港口入口脚本了。", "好");
+                return;
+            }
+
+            // 没碰撞体就补一个：射线打不到它，点击永远没反应
+            if (selected.GetComponent<Collider>() == null &&
+                selected.GetComponentInChildren<Collider>() == null)
+            {
+                BoxCollider box = Undo.AddComponent<BoxCollider>(selected);
+                Renderer[] childRenderers = selected.GetComponentsInChildren<Renderer>();
+
+                if (childRenderers.Length > 0)
+                {
+                    Bounds bounds = childRenderers[0].bounds;
+
+                    for (int i = 1; i < childRenderers.Length; i++)
+                    {
+                        bounds.Encapsulate(childRenderers[i].bounds);
+                    }
+
+                    // 世界包围盒转成局部，才能正确填进 BoxCollider
+                    box.center = selected.transform.InverseTransformPoint(bounds.center);
+                    box.size = bounds.size;
+                }
+
+                Debug.Log($"[Port] 已给「{selected.name}」补了一个 BoxCollider（按模型包围盒）。", selected);
+            }
+
+            Undo.AddComponent<PrototypePortEntrance>(selected);
+
+            Scene scene = selected.scene;
+
+            if (!Application.isPlaying && scene.IsValid())
+            {
+                EditorSceneManager.MarkSceneDirty(scene);
+                EditorSceneManager.SaveScene(scene);
+            }
+
+            Selection.activeGameObject = selected;
+
+            Debug.Log($"[Port] 已给「{selected.name}」挂上港口入口。进入方式：点它 → 切到清洁系统。", selected);
         }
 
         /// <summary>
@@ -62,6 +283,11 @@ namespace Yujian.EditorTools
                 return;
             }
 
+            if (!RequireTestScene("强制重建"))
+            {
+                return;
+            }
+
             if (!EditorUtility.DisplayDialog("强制重建",
                 "会删掉现有的 Boat 和它的全部零件，包括你手调过的位置、旋转、材质。\n\n" +
                 "确定要重建吗？", "重建", "取消"))
@@ -73,6 +299,149 @@ namespace Yujian.EditorTools
             {
                 EditorUtility.DisplayDialog("小船模型",
                     "已重建。场景已保存。", "好");
+            }
+        }
+
+        /// <summary>
+        /// 只允许在 Test 场景里搭建。
+        /// 开船战斗是原型，脚本本身是全局的，但一旦在正式场景（GameScene）里搭起来，
+        /// 退出 Play 后那些临时物体不会自动消失，等于污染了正式工程。
+        /// </summary>
+        private static bool RequireTestScene(string actionName)
+        {
+            Scene scene = SceneManager.GetActiveScene();
+
+            if (!scene.IsValid() || string.IsNullOrEmpty(scene.path))
+            {
+                return false;
+            }
+
+            if (scene.name == "Test")
+            {
+                return true;
+            }
+
+            EditorUtility.DisplayDialog(actionName,
+                $"当前场景是「{scene.name}」。\n\n" +
+                "开船战斗属于原型内容，只允许在 Test 场景里搭建，\n" +
+                "以免影响正式场景 GameScene。\n\n" +
+                "请先打开 Assets/Scenes/Test.unity。", "知道了");
+
+            return false;
+        }
+
+        /// <summary>
+        /// 在岛前缘生成一个港口入口：平台 + 两根桩 + 碰撞体 + 入口脚本。
+        /// 给「还没做港口物体」的情况一个能直接用的起点，位置在岛的 -Z 侧（船出发的那一侧）。
+        /// </summary>
+        [MenuItem("屿见/原型/开船战斗/⑦ 生成港口入口（Test 场景）", false, 567)]
+        public static void CreatePortEntrance()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("港口入口", "请先退出 Play Mode。", "知道了");
+                return;
+            }
+
+            if (!RequireTestScene("港口入口"))
+            {
+                return;
+            }
+
+            Scene scene = SceneManager.GetActiveScene();
+
+            PrototypePortEntrance[] existing = Object.FindObjectsByType<PrototypePortEntrance>(
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            if (existing.Length > 0)
+            {
+                Selection.activeGameObject = existing[0].gameObject;
+                EditorGUIUtility.PingObject(existing[0].gameObject);
+                Debug.Log("[Port] 场景里已经有港口入口，已选中，没有重复生成。", existing[0]);
+                return;
+            }
+
+            Yujian.Island.IslandDefinition island =
+                Object.FindFirstObjectByType<Yujian.Island.IslandDefinition>(FindObjectsInactive.Include);
+
+            Vector3 center = island != null ? island.BuildableCenter : Vector3.zero;
+            float waterY = island != null ? island.WaterLevel : -1.4f;
+
+            // 岛前缘（-Z 侧，船出发的方向）再往外一点，玩家一进场就看得见
+            GameObject root = new GameObject("PortEntrance");
+            root.transform.position = center + new Vector3(0f, waterY, -54f);
+
+            Material deckMaterial = GetOrCreateMaterial("BoatDeck", new Color(0.58f, 0.44f, 0.29f));
+            Material hullMaterial = GetOrCreateMaterial("BoatHull", new Color(0.34f, 0.23f, 0.16f));
+
+            // 平台
+            GameObject deck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            deck.name = "Deck";
+            deck.transform.SetParent(root.transform, false);
+            deck.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+            deck.transform.localScale = new Vector3(5f, 0.5f, 7f);
+            Paint(deck, deckMaterial, true);
+
+            // 两根桩：让它看起来像个码头而不是一块板
+            CreatePile(root.transform, "PileLeft", new Vector3(-2.2f, -0.9f, -2.8f), hullMaterial);
+            CreatePile(root.transform, "PileRight", new Vector3(2.2f, -0.9f, -2.8f), hullMaterial);
+            CreatePile(root.transform, "PileBackLeft", new Vector3(-2.2f, -0.9f, 2.8f), hullMaterial);
+            CreatePile(root.transform, "PileBackRight", new Vector3(2.2f, -0.9f, 2.8f), hullMaterial);
+
+            // 点击判定：平台整体一个 BoxCollider
+            BoxCollider box = Undo.AddComponent<BoxCollider>(root);
+            box.center = new Vector3(0f, 0.25f, 0f);
+            box.size = new Vector3(5f, 0.5f, 7f);
+
+            Undo.AddComponent<PrototypePortEntrance>(root);
+
+            Undo.RegisterCreatedObjectUndo(root, "Create Port Entrance");
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            Selection.activeGameObject = root;
+
+            Debug.Log($"[Port] 已在 {root.transform.position} 生成港口入口（平台 5×7 + 4 根桩）。" +
+                      "点它 → 进入清洁系统。位置可以自由拖动。", root);
+        }
+
+        private static void CreatePile(Transform parent, string name, Vector3 localPosition, Material material)
+        {
+            GameObject pile = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pile.name = name;
+            pile.transform.SetParent(parent, false);
+            pile.transform.localPosition = localPosition;
+            pile.transform.localScale = new Vector3(0.35f, 0.9f, 0.35f);
+            Paint(pile, material, false);
+        }
+
+        /// <summary>给零件刷材质。keepCollider 决定是否保留 Collider（平台要留，桩不用）。</summary>
+        private static void Paint(GameObject part, Material material, bool keepCollider)
+        {
+            if (!keepCollider)
+            {
+                Collider collider = part.GetComponent<Collider>();
+
+                if (collider != null)
+                {
+                    Object.DestroyImmediate(collider);
+                }
+            }
+
+            int ignoreLayer = LayerMask.NameToLayer("Ignore Raycast");
+
+            if (ignoreLayer >= 0)
+            {
+                part.layer = ignoreLayer;
+            }
+
+            MeshRenderer renderer = part.GetComponent<MeshRenderer>();
+
+            if (renderer != null && material != null)
+            {
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
 

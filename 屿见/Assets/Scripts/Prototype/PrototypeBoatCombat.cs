@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -41,6 +42,9 @@ namespace Yujian.Prototype
         /// <summary>供敌人复活时取新的生成点。</summary>
         public static PrototypeBoatCombat Instance { get; private set; }
 
+        /// <summary>当前是否处于清洁（海战）阶段。升级面板用它决定能不能花钱。</summary>
+        public bool IsBattleActive => battleActive;
+
         [Header("舞台")]
         [Tooltip("第一人称眼高")]
         [SerializeField] private float eyeHeight = 1.75f;
@@ -58,6 +62,23 @@ namespace Yujian.Prototype
 
         [Tooltip("敌人生成的左右散布（米）")]
         [SerializeField, Min(0f)] private float enemySideSpread = 20f;
+
+        [Header("敌人耐力（生成时注入给每个敌人）")]
+        [Tooltip("耐力上限。涨满即吃重击，掉光即脱钩。\n\n" +
+                 "敌人是运行时生成的，组件上配了也看不到，所以统一在这里调")]
+        [SerializeField, Min(1f)] private float enemyStaminaMax = 100f;
+
+        [Tooltip("每秒自动衰减。耐力越低越容易脱钩，这是拉锯的张力来源")]
+        [SerializeField, Min(0f)] private float enemyStaminaDecay = 35f;
+
+        [Tooltip("玩家每结算一次逆时针转动涨多少耐力")]
+        [SerializeField, Min(0f)] private float enemyStaminaGain = 5f;
+
+        [Tooltip("玩家转错方向每结算一次扣多少")]
+        [SerializeField, Min(0f)] private float enemyStaminaLoss = 8f;
+
+        [Tooltip("被钩住瞬间的起始比例")]
+        [SerializeField, Range(0f, 0.6f)] private float enemyStaminaStartRatio = 0.25f;
 
         [Tooltip("敌人浮出水面的高度（米）")]
         [SerializeField] private float enemyFloatHeight = 0.15f;
@@ -88,7 +109,25 @@ namespace Yujian.Prototype
         [Header("调试")]
         [SerializeField] private bool logFlow = true;
 
+        [Header("系统进出")]
+        [Tooltip("由 GameArea 驱动进出：只有处于「清洁」区域时才启动海战，" +
+                 "离开（点建筑/观察）时结算垃圾并退回岛屿系统。\n\n" +
+                 "关掉则维持旧行为：一进 Play 立刻接管场景，方便单独调战斗手感")]
+        [SerializeField] private bool drivenByGameArea = true;
+
+        [Tooltip("退出战斗时把捡到的垃圾存入岛屿存储（PlayerGarbage），" +
+                 "这样海战里收的垃圾在建筑系统里能直接用")]
+        [SerializeField] private bool depositLootOnExit = true;
+
+        [Tooltip("海战出口（海岛角落，5 米 / 3 秒）。留空时自动在场景里找。\n" +
+                 "找不到就没有出口，只能靠点「建筑」页签手动退出")]
+        [SerializeField] private PrototypeBattleExitGate exitGate;
+
         private readonly PrototypeSceneTakeover takeover = new PrototypeSceneTakeover();
+
+        private Yujian.Core.GameAreaController areaController;
+        private bool battleActive;
+        private bool warnedMissingRefs;
 
         private Transform boat;
         private Camera boatCamera;
@@ -107,25 +146,347 @@ namespace Yujian.Prototype
         private void Awake()
         {
             Instance = this;
+
+            // 垃圾被收走 → 记数。用事件而不是让 Trash 反过来调本类，
+            // 这样 Trash 不依赖 Combat 也能单独存在。
+            PrototypeBoatTrash.Collected -= AddTrashCollected;
+            PrototypeBoatTrash.Collected += AddTrashCollected;
             ResolveWater();
 
-            // 接管必须在建 HUD 之前：否则会把自己刚建的 Canvas 也关掉
-            takeover.Suppress(this, logFlow);
+            // 钩爪养成组件：和钩爪同物体，钩爪在 Tick 里 GetComponent 找它。
+            // 保证一定存在，避免「没挂就整条升级线静默失效」。
+            if (GetComponent<PrototypeGrappleLoadout>() == null)
+            {
+                gameObject.AddComponent<PrototypeGrappleLoadout>();
+            }
 
+            // 强化界面只有工作间那一套（旧的 Tab 面板已移除，避免两个入口各有一套键位）
+
+            // 音效：钩爪的四个触发点通过 GetComponent 找它
+            if (GetComponent<PrototypeBoatAudio>() == null)
+            {
+                gameObject.AddComponent<PrototypeBoatAudio>();
+            }
+
+            // 选择窗口：升级面板只管买和升级，装备全靠它
+            if (GetComponent<PrototypeGrappleSelectWindow>() == null)
+            {
+                gameObject.AddComponent<PrototypeGrappleSelectWindow>();
+            }
+
+            // 不按区域驱动（调试模式）：保持旧行为，立刻接管场景
+            if (!drivenByGameArea)
+            {
+                EnterBattle();
+                return;
+            }
+
+            areaController = FindFirstObjectByType<Yujian.Core.GameAreaController>(
+                FindObjectsInactive.Include);
+
+            if (areaController == null)
+            {
+                Debug.LogWarning("[Boat] 场景里没有 GameAreaController，" +
+                                 "无法跟随「清洁」区域进出，改为直接启动战斗。", this);
+                EnterBattle();
+                return;
+            }
+
+            areaController.OnAreaChanged += OnAreaChanged;
+        }
+
+        private void Start()
+        {
+            // 进入场景时可能已经停在清洁区域（比如从存档恢复），这时不启动就没有入口
+            if (!drivenByGameArea || areaController == null || battleActive)
+            {
+                return;
+            }
+
+            if (areaController.CurrentArea == Yujian.Core.GameArea.Mining)
+            {
+                EnterBattle();
+            }
+        }
+
+        private void OnAreaChanged(Yujian.Core.GameArea area)
+        {
+            bool wantActive = area == Yujian.Core.GameArea.Mining;
+
+            if (wantActive && !battleActive)
+            {
+                EnterBattle();
+            }
+            else if (!wantActive && battleActive)
+            {
+                ExitBattle();
+            }
+        }
+
+        /// <summary>
+        /// 进入清洁系统（海战）。第一次进入时完整搭建；之后只把战斗自己的东西重新打开，
+        /// 不再重复 new —— 否则每进出一次就叠一艘船、一台相机。
+        /// </summary>
+        public void EnterBattle()
+        {
+            if (battleActive)
+            {
+                return;
+            }
+
+            battleActive = true;
+            warnedMissingRefs = false;
+
+            // **先解析 HUD 再接管**。这里踩过一个坑：
+            //   PrototypeBoatHud.Awake 在启动时就建好了 Canvas（只是 SetActive(false)），
+            //   而 hud 字段要到 BuildHud 才赋值。如果按「Suppress → BuildHud」的顺序，
+            //   传进去的 exclude 是 null，HUD 就被扫进接管列表 ——
+            //   随后 EnforceSuppressed 每帧把它压住，玩家永远看不到准星和提示。
+            if (hud == null)
+            {
+                hud = Resolve<PrototypeBoatHud>();
+            }
+
+            Canvas hudCanvas = hud != null ? hud.GetCanvas() : null;
+            takeover.Suppress(this, logFlow, hudCanvas);
+
+            // 每次进入都完整重建。退出时战斗对象已经销毁（见 DestroyBattleObjects），
+            // 不保留「复用」路径 —— 那条路要逐个重置钩爪/渔网/战利品的内部状态，
+            // 漏一个就会带进下一轮（比如海面上残留上一轮的落点杆）。
             BuildBoat();
             BuildDeckGear();
             BuildHud();
 
-            // 场景里手动摆放的怪（菜单 ④）也要参与碰撞，所以先把现成的收一遍
-            enemies.AddRange(FindObjectsByType<PrototypeBoatEnemy>(
-                FindObjectsInactive.Exclude, FindObjectsSortMode.None));
+            enemies.Clear();
+            PrototypeBoatEnemy[] sceneEnemies = FindObjectsByType<PrototypeBoatEnemy>(
+                FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 
-            BuildCamera();   // 相机要在 HUD 之后：钩爪与渔网构造时要拿到 hud 引用
+            for (int i = 0; i < sceneEnemies.Length; i++)
+            {
+                sceneEnemies[i].Died += SpawnLootForEnemy;
+                sceneEnemies[i].RespawnPositionProvider = PickEnemySpawnPosition;
+            }
+
+            enemies.AddRange(sceneEnemies);
+
+            BuildCamera();
             BuildEnemies();
+            BuildWorkbenchIfMissing();
+
+            // 出口：每次进入都重新绑定船并重置计时（上一轮可能已经触发过）
+            if (exitGate == null)
+            {
+                exitGate = FindFirstObjectByType<PrototypeBattleExitGate>(
+                    FindObjectsInactive.Include);
+            }
+
+            // 兜底：场景里没摆出口就自动生成一个，否则玩家会被困在清洁系统里出不来。
+            // 位置跟菜单⑤一样按岛的角落推，只是这里是运行时的临时物体。
+            if (exitGate == null)
+            {
+                GameObject gateObject = new GameObject("BattleExitGate(Auto)");
+                gateObject.transform.SetParent(transform, false);
+
+                // 优先落在港口上：出口的判定中心由出口组件自己跟随港口（Anchor To Port），
+                // 这里给一个合理的位置，摆得对不对都不会影响判定范围。
+                PrototypePortEntrance port = FindFirstObjectByType<PrototypePortEntrance>(
+                    FindObjectsInactive.Include);
+
+                gateObject.transform.position = port != null
+                    ? port.transform.position
+                    : waterCenter + new Vector3(52f, 0f, -52f) + Vector3.up * waterY;
+
+                exitGate = gateObject.AddComponent<PrototypeBattleExitGate>();
+
+                if (logFlow)
+                {
+                    Debug.LogWarning(port != null
+                        ? "[Boat] 场景里没有出口，已在港口处自动生成一个临时出口（半径 3 米 / 停留 3 秒）。"
+                        : "[Boat] 场景里没有出口也没有港口，已在岛角落自动生成一个临时出口。" +
+                          "想自己摆位置请用菜单「⑤ 创建海战出口」。", exitGate);
+                }
+            }
+
+            if (exitGate != null && boat != null)
+            {
+                exitGate.Configure(boat);
+                exitGate.OnHeldInZone -= OnExitGateReached;
+                exitGate.OnHeldInZone += OnExitGateReached;
+            }
+
+            if (logFlow)
+            {
+                Debug.Log($"[Boat] 进入清洁系统。boat={(boat != null ? "OK" : "NULL")}, " +
+                          $"camera={(boatCamera != null ? "OK" : "NULL")}, " +
+                          $"motor={(motor != null ? "OK" : "NULL")}, " +
+                          $"hud={(hud != null ? "OK" : "NULL")}", this);
+            }
+        }
+
+        /// <summary>
+        /// 退出清洁系统（回岛屿）。**先把垃圾结算掉再还原场景**：
+        /// Restore 之后战斗对象可能已被隐藏，那时再读 loot 就不保险了。
+        /// </summary>
+        public void ExitBattle()
+        {
+            if (!battleActive)
+            {
+                return;
+            }
+
+            battleActive = false;
+
+            // 先解绑出口：Restore 之后船会被隐藏，继续算距离毫无意义
+            if (exitGate != null)
+            {
+                exitGate.OnHeldInZone -= OnExitGateReached;
+                exitGate.Detach();
+            }
+
+            DepositLoot();
+            takeover.Restore();
+
+            DestroyBattleObjects();
+
+            if (hud != null)
+            {
+                hud.SetCanvasEnabled(false);
+            }
+
+            if (motor != null)
+            {
+                motor.SetCursorLocked(false);
+            }
+
+            if (logFlow)
+            {
+                Debug.Log("[Boat] 退出清洁系统，回到岛屿。", this);
+            }
+        }
+
+        /// <summary>
+        /// 销毁战斗期间创建的东西，给下一轮一个干净的起点。
+        ///
+        /// 船（含相机、甲板设备模型）和自己生成的敌人一起销毁；
+        /// 场景里手动摆放的敌人不归这里管，留着。
+        /// 钩爪/渔网/战利品挂在同一个物体上、不会被销毁，所以显式调它们的 ResetForBattle。
+        /// </summary>
+        private void DestroyBattleObjects()
+        {
+            if (boat != null)
+            {
+                // 场景里手摆的实体船（boatOverride）只能隐藏，**不能销毁**——
+                // 它是存进 .unity 的资产，销毁了下次进战斗就没船可用，而且退出 Play 才恢复。
+                if (boat == boatOverride)
+                {
+                    boat.gameObject.SetActive(false);
+                }
+                else
+                {
+                    Destroy(boat.gameObject);
+                }
+            }
+
+            boat = null;
+            boatCamera = null;
+
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                PrototypeBoatEnemy enemy = enemies[i];
+
+                if (enemy == null)
+                {
+                    continue;
+                }
+
+                // 只销毁自己生成的（挂在战斗物体下）；手动摆的不动
+                if (enemy.transform.parent == transform)
+                {
+                    Destroy(enemy.gameObject);
+                }
+            }
+
+            enemies.Clear();
+
+            if (grapple != null)
+            {
+                grapple.ResetForBattle();
+            }
+
+            if (net != null)
+            {
+                net.ResetForBattle();
+            }
+
+            if (loot != null)
+            {
+                loot.ResetForBattle();
+            }
+        }
+
+        /// <summary>
+        /// 出口停满了。切回建筑区域——切区域会连锁触发 ExitBattle（走 OnAreaChanged），
+        /// 所以这里不直接调 ExitBattle，避免结算跑两遍。
+        /// </summary>
+        private void OnExitGateReached()
+        {
+            if (areaController != null)
+            {
+                areaController.SetArea(Yujian.Core.GameArea.Building);
+                return;
+            }
+
+            // 没有区域控制器（调试模式）：直接退出
+            ExitBattle();
+        }
+
+        /// <summary>
+        /// 把战斗里捡到的垃圾并入岛屿存储。
+        /// PlayerGarbage 是岛屿系统唯一认的垃圾来源，写进它就等于两个系统共用同一份资源。
+        /// </summary>
+        private void DepositLoot()
+        {
+            if (!depositLootOnExit || loot == null)
+            {
+                return;
+            }
+
+            // 取走并清零：战利品组件跨轮次复用，直接读 Collected 会把历史累计重复存入
+            int count = loot.TakeCollected();
+
+            if (count <= 0)
+            {
+                return;
+            }
+
+            Yujian.Player.PlayerGarbage playerGarbage = FindFirstObjectByType<Yujian.Player.PlayerGarbage>(
+                FindObjectsInactive.Include);
+
+            if (playerGarbage == null)
+            {
+                Debug.LogWarning($"[Boat] 战斗捡了 {count} 块垃圾，但场景里没有 PlayerGarbage，" +
+                                 "这批垃圾会丢失。", this);
+                return;
+            }
+
+            playerGarbage.AddGarbage(count);
+
+            if (logFlow)
+            {
+                Debug.Log($"[Boat] 带回 {count} 块可回收垃圾，已并入岛屿存储" +
+                          $"（当前 {playerGarbage.CurrentGarbage}）。", this);
+            }
         }
 
         private void OnDestroy()
         {
+            PrototypeBoatTrash.Collected -= AddTrashCollected;
+
+            if (areaController != null)
+            {
+                areaController.OnAreaChanged -= OnAreaChanged;
+            }
+
             if (Instance == this)
             {
                 Instance = null;
@@ -160,9 +521,13 @@ namespace Yujian.Prototype
             if (boatOverride != null)
             {
                 // 场景里已经有实体船：直接用它，不重建。
-                // 这条路径的船体、摇杆、发射器都是存进 .unity 的真实物体，
-                // 位置/尺寸/材质都能在编辑期直接改。
+                // 退出战斗时它只是被隐藏（不能销毁），所以这里要先打开。
                 boat = boatOverride;
+
+                if (!boat.gameObject.activeSelf)
+                {
+                    boat.gameObject.SetActive(true);
+                }
 
                 if (resetBoatPoseOnStart)
                 {
@@ -226,6 +591,16 @@ namespace Yujian.Prototype
         {
             hud = Resolve<PrototypeBoatHud>();
             hud.EnsureBuilt();
+
+            // HUD 默认是隐藏的（它属于开船阶段），进战斗时显式打开
+            hud.SetCanvasEnabled(true);
+
+            Canvas hudCanvas = hud.GetCanvas();
+
+            Debug.Log($"[Boat] HUD 就绪：Canvas={(hudCanvas != null ? "有" : "NULL")}, " +
+                      $"激活={(hudCanvas != null && hudCanvas.gameObject.activeInHierarchy)}, " +
+                      $"sortingOrder={(hudCanvas != null ? hudCanvas.sortingOrder : -1)}", this);
+
             hud.SetPrompt("左键发射钩爪，钩住垃圾聚合体");
             hud.SetState("空闲");
             hud.SetTrashCount(0);
@@ -274,7 +649,8 @@ namespace Yujian.Prototype
             loot.Initialize(hud, waterY);
 
             motor = Resolve<PrototypeBoatMotor>();
-            motor.Initialize(boat, boatCamera, grapple, hud, waterY, enemies);
+            motor.Initialize(boat, boatCamera, grapple,
+                hud != null ? new Action<string>(hud.SetPrompt) : null, waterY, enemies);
         }
 
         /// <summary>
@@ -296,6 +672,52 @@ namespace Yujian.Prototype
                              "否则这个组件不会出现在 Inspector 里。", this);
 
             return gameObject.AddComponent<T>();
+        }
+
+        /// <summary>
+        /// 场景里没有工作间就在港口旁生成一个临时实体。
+        /// 为什么要兜底：工作间是「配置钩爪」的唯一入口，没有它整条成长线点不开，
+        /// 而玩家不会知道是缺了个物体。想摆自己的位置请用菜单「⑧ 创建工作间」。
+        /// </summary>
+        private void BuildWorkbenchIfMissing()
+        {
+            PrototypeGrappleWorkbench existing = FindFirstObjectByType<PrototypeGrappleWorkbench>(
+                FindObjectsInactive.Include);
+
+            if (existing != null)
+            {
+                return;
+            }
+
+            PrototypePortEntrance port = FindFirstObjectByType<PrototypePortEntrance>(
+                FindObjectsInactive.Include);
+
+            Vector3 position = port != null
+                ? port.transform.position + new Vector3(6f, 0f, 6f)
+                : waterCenter + new Vector3(40f, 0f, -40f);
+
+            position.y = waterY + 1.2f;
+
+            GameObject workbench = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            workbench.name = "工作间(自动)";
+            workbench.transform.SetParent(transform, false);
+            workbench.transform.position = position;
+            workbench.transform.localScale = new Vector3(2.4f, 2.4f, 2.4f);
+
+            MeshRenderer renderer = workbench.GetComponent<MeshRenderer>();
+
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = PrototypeBoatMaterials.CreateLit(new Color(0.55f, 0.42f, 0.28f), "WorkbenchAuto");
+            }
+
+            workbench.AddComponent<PrototypeGrappleWorkbench>();
+
+            if (logFlow)
+            {
+                Debug.LogWarning("[Boat] 场景里没有工作间，已在港口旁自动生成一个临时物体。" +
+                                 "想自己摆位置请用菜单「屿见/原型/开船战斗/⑧ 创建工作间」。", workbench);
+            }
         }
 
         private void BuildEnemies()
@@ -321,7 +743,17 @@ namespace Yujian.Prototype
             GarbageShapeMeshes.TryApplyBlob(enemyObject);
 
             // 材质交给 PrototypeBoatEnemy 自己克隆并上色，这里不再塞一份，免得每次生成都漏一个材质实例
-            enemies.Add(enemyObject.AddComponent<PrototypeBoatEnemy>());
+            PrototypeBoatEnemy enemy = enemyObject.AddComponent<PrototypeBoatEnemy>();
+
+            // 耐力参数由这里注入：敌人在运行时才创建，组件上的字段没有 Inspector 可调
+            enemy.ConfigureStamina(enemyStaminaMax, enemyStaminaDecay, enemyStaminaGain,
+                enemyStaminaLoss, enemyStaminaStartRatio);
+
+            // 敌人只抛事件、只接受一个「重生点怎么选」的函数，不再 import 本类
+            enemy.Died += SpawnLootForEnemy;
+            enemy.RespawnPositionProvider = PickEnemySpawnPosition;
+
+            enemies.Add(enemy);
         }
 
         /// <summary>在船前方随机挑一个生成点。敌人复活时也调它。</summary>
@@ -334,8 +766,8 @@ namespace Yujian.Prototype
 
             // 出生就够得着：距离压在钩爪射程以内，玩家不用先学会「靠近」，第一发就能命中
             Vector3 position = boat.position
-                               + boat.forward * Random.Range(enemySpawnDistance.x, enemySpawnDistance.y)
-                               + boat.right * Random.Range(-enemySideSpread, enemySideSpread);
+                               + boat.forward * UnityEngine.Random.Range(enemySpawnDistance.x, enemySpawnDistance.y)
+                               + boat.right * UnityEngine.Random.Range(-enemySideSpread, enemySideSpread);
 
             // 浮得比水面高一点：相机在 1.75 米，怪物全沉在水里的话要低头 10 度才打得中
             position.y = waterY + enemyFloatHeight;
@@ -346,10 +778,53 @@ namespace Yujian.Prototype
 
         private void Update()
         {
-            if (boat == null || boatCamera == null || motor == null)
+            // 不在清洁系统里：确保岛屿阶段是「能操作」的。
+            //
+            // 这里做两件事，都是自愈，不是正常流程：
+            //   · 鼠标被锁着 → 玩家点不了任何东西、镜头也不跟手，看起来像游戏坏了；
+            //   · 场景还处于被压制状态 → 岛屿的 Canvas 和相机脚本都是关的，
+            //     界面空白、镜头不动。任何原因（异常中断、中途退出、脚本顺序）
+            //     造成的残留都在这里解掉，比让玩家重启 Play 好。
+            if (!battleActive)
             {
+                if (Cursor.lockState != CursorLockMode.None)
+                {
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                }
+
+                if (takeover.SuppressedCount > 0)
+                {
+                    takeover.Restore();
+
+                    Debug.LogWarning("[Boat] 检测到「不在清洁系统却仍压制着岛屿场景」，" +
+                                     "已自动还原。如果反复出现，请检查是否有异常中断了退出流程。", this);
+                }
+
                 return;
             }
+
+            if (boat == null || boatCamera == null || motor == null)
+            {
+                // 关键引用缺失 → 船不动、视角不跟，但屏幕上不会有任何报错。
+                // 这种「静默失效」最容易被当成「开场动画坏了」或「控制没接上」，
+                // 所以这里明确喊一次，把三个引用各自的状态打出来。
+                if (!warnedMissingRefs)
+                {
+                    warnedMissingRefs = true;
+                    Debug.LogError($"[Boat] 战斗已启动，但关键引用缺失：" +
+                                   $"boat={(boat != null ? "OK" : "NULL")}, " +
+                                   $"camera={(boatCamera != null ? "OK" : "NULL")}, " +
+                                   $"motor={(motor != null ? "OK" : "NULL")}。" +
+                                   "船不会移动、视角不会跟随。", this);
+                }
+
+                return;
+            }
+
+            // 每帧强制关闭岛屿 UI：Suppress 是一次性的，
+            // 某个 UI 的 Update 如果把 Canvas 又打开，界面就会漏到海战里。
+            takeover.EnforceSuppressed();
 
             // 鼠标位移**向量**（不是只有横向）：钩爪要用相邻两帧的方向变化判断
             // 「玩家是不是真的在画圈」，只看横向分量的旧做法会把纯左拖误判成旋转。
@@ -396,7 +871,7 @@ namespace Yujian.Prototype
                 net.Tick(Time.deltaTime);
             }
 
-            if (logFlow && speed01 > 0.01f && Random.value < 0.002f)
+            if (logFlow && speed01 > 0.01f && UnityEngine.Random.value < 0.002f)
             {
                 Debug.Log($"[Boat] 航速 {velocity.magnitude:0.0}，拉锯 {(grapple.IsTensioning ? "中" : "否")}，" +
                           $"攻击槽 {grapple.Gauge01 * 100f:0}%。", this);

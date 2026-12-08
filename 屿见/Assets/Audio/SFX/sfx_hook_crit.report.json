@@ -1,0 +1,104 @@
+{
+  "tool": "game-music-toolkit",
+  "toolVersion": "1.0.0",
+  "spec": {
+    "kind": "sfx",
+    "name": "sfx_hook_crit",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": null,
+    "mood": null,
+    "tempo": null,
+    "key": "A",
+    "scale": null,
+    "bars": 16,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": false,
+    "density": null,
+    "reverb": null,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": null,
+    "properties": {},
+    "preset": "powerup",
+    "duration": 0.55,
+    "gain": 1.0
+  },
+  "music": {
+    "kind": "sfx",
+    "preset": "powerup",
+    "description": "能力强化：上行琶音 + 亮度渐开",
+    "durationSeconds": 0.55
+  },
+  "render": {
+    "samples": 24255,
+    "sampleRate": 44100,
+    "durationSeconds": 0.55,
+    "loop": false,
+    "loopStart": 0,
+    "loopEnd": 24255,
+    "notesRendered": 1,
+    "tailSeconds": 0.0,
+    "normalizeGain": 1.0,
+    "stats": {
+      "peak": 0.891251,
+      "peakDbfs": -1.0,
+      "rms": 0.235537,
+      "rmsDbfs": -12.559,
+      "crestFactorDb": 11.559,
+      "dcOffset": -0.0,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "ok": true,
+    "verdicts": [
+      "通过"
+    ],
+    "reasons": [],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\SFX\\sfx_hook_crit.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 24255,
+      "durationSeconds": 0.55,
+      "dataBytes": 97020,
+      "fileBytes": 97064,
+      "loop": null,
+      "hasSmplChunk": false,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.891205,
+      "peakDbfs": -1.0,
+      "rms": 0.23552,
+      "rmsDbfs": -12.559,
+      "crestFactorDb": 11.56,
+      "dcOffset": -5.43e-06,
+      "clippedSamples": 0,
+      "silentRatio": 0.0016,
+      "dominantFrequencyHz": 323.0,
+      "dominantMagnitude": 0.05529,
+      "spectralCentroidHz": 1911.1,
+      "expectedDurationSeconds": 0.55,
+      "durationDeltaSeconds": 0.0
+    }
+  },
+  "files": [
+    {
+      "path": "sfx_hook_crit.spec.json",
+      "bytes": 411,
+      "sha256": "5335ec439e46bd1b7e1c2ca9824d1178446deede4a84982771bcaca9c06d6ef6"
+    },
+    {
+      "path": "sfx_hook_crit.wav",
+      "bytes": 97064,
+      "sha256": "bcb6be4f3ea1ecbb4c5d70f013aba4289cef04ed484ef2054f1678de3b5e1b4e"
+    }
+  ]
+}

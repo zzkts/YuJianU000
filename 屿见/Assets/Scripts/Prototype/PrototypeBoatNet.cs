@@ -65,9 +65,6 @@ namespace Yujian.Prototype
         [Tooltip("基础力度（默认 10）")]
         [SerializeField, Min(0f)] private float retractBaseSpeed = 10f;
 
-        [Tooltip("最低收回速度。垃圾为 0 时公式给 0，网会停在海面上不动")]
-        [SerializeField, Min(1f)] private float minRetractSpeed = 8f;
-
         [Tooltip("收网完成后网面残留多久（纯表现）")]
         [SerializeField, Min(0f)] private float flashSeconds = 0.7f;
 
@@ -101,6 +98,33 @@ namespace Yujian.Prototype
         private bool retracting;
         private float retractSpeed;
         private int retractTrashCount;
+
+        /// <summary>
+        /// 退出战斗时清掉落点、标记和在飞的网。
+        ///
+        /// 落点标记是**持久存在**的（第一次抛网定下边，第二次成网才清），
+        /// 不清的话下次进战斗会看到海面上留着上一轮的两根杆子，
+        /// 而且第一网会直接当成「第二条边」结算。
+        /// </summary>
+        public void ResetForBattle()
+        {
+            for (int i = 0; i < markers.Count; i++)
+            {
+                if (markers[i] != null)
+                {
+                    Destroy(markers[i]);
+                }
+            }
+
+            markers.Clear();
+            landedPoints.Clear();
+            flying.Clear();
+
+            flashTimer = 0f;
+            retracting = false;
+            retractSpeed = 0f;
+            retractTrashCount = 0;
+        }
 
         /// <summary>本次回收了几块可回收垃圾。</summary>
         public int LastCollected { get; private set; }
@@ -251,7 +275,7 @@ namespace Yujian.Prototype
         /// <summary>
         /// 收网：两个标记以 <see cref="retractSpeed"/> 向船移动，线框同步收拢。
         /// 速度公式（需求指定）：`v = 调节指数 × 垃圾数量 × 基础力度`，默认 1.2 × n × 10。
-        /// 垃圾为 0 时公式给 0，网会挂在海面上不动——所以有 <see cref="minRetractSpeed"/> 兜底。
+        /// 垃圾越多收回越慢（0.9^n），空网最快（10 m/s）。
         /// </summary>
         private void AdvanceRetract(float deltaTime)
         {
@@ -448,8 +472,9 @@ namespace Yujian.Prototype
             //   v = 基础力度 × (1 + 调节指数 × 垃圾数)
             //   N=0 → 10，N=5 → 55，N=10 → 100 m/s。
             // 旧的指数形式 10 × 0.9^N 在 N=30 时只剩 0.42 m/s，网基本回不来。
-            retractSpeed = Mathf.Max(minRetractSpeed,
-                retractBaseSpeed * (1f + retractIndex * retractTrashCount));
+            // 规格公式：v = 调节指数 ^ 垃圾数量 × 基础力度
+            // 垃圾越多收回越慢（网越沉），和「回收量越大越吃力」一致
+            retractSpeed = retractBaseSpeed * Mathf.Pow(retractIndex, retractTrashCount);
 
             landedPoints.Clear();
 

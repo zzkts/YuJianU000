@@ -50,6 +50,10 @@ namespace Yujian.Prototype
         [Tooltip("HUD 层级。要高于游戏内其他 UI")]
         [Range(0, 32000)] public int sortingOrder = 500;
 
+        [Header("调试")]
+        [Tooltip("打印 HUD 构建与显隐日志。排查「HUD 不显示」时打开")]
+        [SerializeField] private bool logBuild = true;
+
         [Header("准星")]
         public HudTextStyle crosshair = new HudTextStyle
         {
@@ -163,10 +167,62 @@ namespace Yujian.Prototype
         private Image gaugeFill;
         private float damageTimer;
         private bool built;
+        private GameObject canvasRoot;
+
+        /// <summary>
+        /// 战斗 HUD 的 Canvas。给场景接管用：接管时要排除它，否则第二次进战斗
+        /// 会把上一次建的 HUD 一起压掉，玩家就看不到准星、耐力条、伤害跳字了。
+        /// </summary>
+        public Canvas GetCanvas()
+        {
+            if (canvasRoot == null)
+            {
+                return null;
+            }
+
+            return canvasRoot.GetComponent<Canvas>();
+        }
+
+        /// <summary>
+        /// 显示/隐藏整块 HUD。退出战斗时关掉，回来时再打开——
+        /// 不销毁重建，因为重建会丢掉当前状态（耐力条、提示文案）。
+        /// </summary>
+        public void SetCanvasEnabled(bool value)
+        {
+            // 之前这里有个提前 return：canvasRoot 为空时只调 EnsureBuilt 就返回，
+            // 结果 Canvas 建出来了却一直失活 —— 表现为「HUD 完全没有」。
+            // 现在建完之后继续走下面的 SetActive。
+            if (canvasRoot == null && value)
+            {
+                EnsureBuilt();
+            }
+
+            if (canvasRoot == null)
+            {
+                return;
+            }
+
+            canvasRoot.SetActive(value);
+
+            if (logBuild)
+            {
+                Debug.Log($"[HUD] Canvas {(value ? "显示" : "隐藏")}：" +
+                          $"activeInHierarchy={canvasRoot.activeInHierarchy}, " +
+                          $"子物体={canvasRoot.transform.childCount}", canvasRoot);
+            }
+        }
 
         private void Awake()
         {
             EnsureBuilt();
+
+            // **默认隐藏**：这套 HUD 属于开船阶段，岛屿建设阶段不该出现在屏幕上。
+            // 由 PrototypeBoatCombat 在 EnterBattle 时打开、ExitBattle 时关闭。
+            //
+            // 为什么放在 Awake 而不是等调用方关：同物体上多个组件的 Awake 顺序不保证，
+            // 如果战斗主类先跑了 BuildHud（此时 canvasRoot 还是 null，只触发 EnsureBuilt），
+            // 之后再轮到本组件的 Awake，就不会再有「关掉」的时机了。
+            SetCanvasEnabled(false);
         }
 
         /// <summary>
@@ -191,6 +247,7 @@ namespace Yujian.Prototype
         {
             GameObject canvasObject = new GameObject("BoatHudCanvas", typeof(RectTransform));
             canvasObject.transform.SetParent(transform, false);
+            canvasRoot = canvasObject;
 
             Canvas canvas = canvasObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;

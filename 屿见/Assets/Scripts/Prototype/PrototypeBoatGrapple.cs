@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Yujian.Prototype
@@ -64,22 +65,19 @@ namespace Yujian.Prototype
         [Tooltip("命中瞬间的伤害。结算一次，和敌人血量无关")]
         [SerializeField, Min(0f)] private float hookDamage = 80f;
 
-        [Header("攻击槽")]
-        [Tooltip("每秒自动衰减。这是张力来源：不转摇杆就会掉光")]
-        [SerializeField, Min(1f)] private float decayPerSecond = 35f;
+        [Header("多钩爪")]
+        [Tooltip("每只钩爪发射时的散射偏差（度）。0 = 全部打同一点")]
+        [SerializeField, Range(0f, 15f)] private float fireScatterDegrees = 4f;
 
-        [Tooltip("每次结算所需的转动角度。30° 结算一次 → 转一圈（360°）结算 12 次")]
+        [Tooltip("攻击槽积满时的暴击倍率。重击伤害 = 钩爪伤害 × 这个值（默认 2 = 双倍暴击）")]
+        [SerializeField, Min(1f)] private float critMultiplier = 2f;
+
+        [Header("转动灵敏度")]
+        [Tooltip("每结算一次所需的转动角度。30° 结算一次 → 转一圈（360°）结算 12 次。\n\n" +
+                 "这里只管「转多少度算一次有效操作」。耐力上限、每次涨多少、每秒衰减多快，" +
+                 "全部在敌人身上（PrototypeBoatEnemy）——那条槽本质是敌人的耐力条，" +
+                 "每个敌人可以有自己的长度和恢复速度")]
         [SerializeField, Min(1f)] private float gaugeDegreesPerStep = 30f;
-
-        [Tooltip("逆时针每结算一次加多少槽。12 次/圈 × 5 = 60/圈，" +
-                 "配 35/秒的衰减，转一圈净赚 25 左右")]
-        [SerializeField, Min(0f)] private float gaugeGainPerStep = 5f;
-
-        [Tooltip("顺时针每结算一次扣多少槽。比加法略重，转错方向有代价但不致命")]
-        [SerializeField, Min(0f)] private float gaugeLossPerStep = 8f;
-
-        [Tooltip("钩中瞬间给个起始槽，免得玩家一钩上就来不及反应")]
-        [SerializeField, Range(0f, 60f)] private float gaugeOnHook = 25f;
 
         [Header("转动判定（画圈）")]
         [Tooltip("鼠标单帧位移小于这个像素数就不采样：静止或微抖时方向不可靠")]
@@ -111,12 +109,43 @@ namespace Yujian.Prototype
 
         private State state = State.Idle;
         private PrototypeBoatEnemy target;
-        private float gauge;
         private float successFovKick;
+
+        /// <summary>钩爪养成（等级 / 装备槽 / 效果换算）。留空自动找。</summary>
+        [SerializeField] private PrototypeGrappleLoadout loadout;
+
+        /// <summary>震动型的持续伤害计时器。</summary>
+        private float shockTimer;
+
+        /// <summary>每转完一圈的视野脉冲（1 = 刚触发，随时间衰减到 0）。</summary>
+        private float revolutionFovKick;
+
+        /// <summary>主钩爪之外的钩爪。主钩爪沿用原有状态机，其余的走这套轻量流程。</summary>
+        private class ExtraHook
+        {
+            public GameObject Head;
+            public LineRenderer Rope;
+            public Vector3 Velocity;
+            public PrototypeBoatEnemy Target;
+            public Vector3 Anchor;
+            public bool Retracting;
+        }
+
+        private readonly List<ExtraHook> extras = new List<ExtraHook>();
+
+        /// <summary>音效播放器（同物体）。缺了不影响玩法，只是没声音。</summary>
+        private PrototypeBoatAudio audio;
 
         private GameObject hookHead;
         private Material hookHeadMaterial;
         private Vector3 hookVelocity;
+
+        /// <summary>
+        /// 钩爪咬住的那个点（世界坐标）。绳子终点与钩头都停在这里，
+        /// **不跟着聚合体中心走**——把钩子吸到怪的中心在视觉上说不通，
+        /// 钩子应该钉在它打中的地方。
+        /// </summary>
+        private Vector3 attachPoint;
         private float waterLevel = -1.4f;
 
         /// <summary>绳子的视觉起点（发射器机头）。为空时退回相机前方。</summary>
@@ -141,16 +170,44 @@ namespace Yujian.Prototype
         public event Action<float> OnSmash;
 
         /// <summary>钩爪是否处于「咬住敌人」的拉锯状态。移动速度会因此打折。</summary>
-        public bool IsTensioning => state == State.Tension;
+        public bool IsTensioning => state == State.Tension || HasEngagedExtras();
 
         /// <summary>攻击槽耗尽后的收绳状态。</summary>
         public bool IsReeling => state == State.Reeling;
 
         /// <summary>钩爪当前锁定的目标，没有则为空。操控层靠它做视角锁定。</summary>
-        public PrototypeBoatEnemy Target => target;
+        public PrototypeBoatEnemy Target => NearestEngagedTarget();
+
+        /// <summary>
+        /// 已咬住的目标里离船最近的一只。牵引力只按这一只算（多钩叠加会把船拽穿）。
+        /// </summary>
+        private PrototypeBoatEnemy NearestEngagedTarget()
+        {
+            PrototypeBoatEnemy best = null;
+            float bestDistance = float.MaxValue;
+            Vector3 origin = boat != null ? boat.position : Vector3.zero;
+
+            List<PrototypeBoatEnemy> engaged = CollectEngagedTargets();
+
+            for (int i = 0; i < engaged.Count; i++)
+            {
+                float distance = Vector3.Distance(origin, engaged[i].transform.position);
+
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = engaged[i];
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>钩爪咬住的世界坐标（不是聚合体中心）。</summary>
+        public Vector3 AttachPoint => attachPoint;
 
         /// <summary>攻击槽 0~1。</summary>
-        public float Gauge01 => Mathf.Clamp01(gauge / 100f);
+        public float Gauge01 => target != null ? target.Stamina01 : 0f;
 
         /// <summary>
         /// 累计旋转角度（逆时针为正，不归一化）。
@@ -221,7 +278,7 @@ namespace Yujian.Prototype
 
             Vector3 position = PrototypeBoatBallistics.LaunchPoint(viewCamera);
             Vector3 velocity = PrototypeBoatBallistics.LaunchVelocity(
-                viewCamera, hookSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
+                viewCamera, EffectiveHookSpeed(), launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
 
             preview.enabled = true;
             preview.positionCount = trajectorySteps;
@@ -270,12 +327,19 @@ namespace Yujian.Prototype
                 return;
             }
 
+            // 发射时也要能读到配置：这里只在 Tick 里懒加载的话，
+            // 「第一帧就按左键」会退化成单钩爪（多钩/分裂全失效）
+            if (loadout == null)
+            {
+                loadout = GetComponent<PrototypeGrappleLoadout>();
+            }
+
             EnsureHookHead();
             hookHead.SetActive(true);
             hookHead.transform.position = PrototypeBoatBallistics.LaunchPoint(viewCamera);
 
             hookVelocity = PrototypeBoatBallistics.LaunchVelocity(
-                viewCamera, hookSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
+                viewCamera, EffectiveHookSpeed(), launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
 
             target = null;
             state = State.Flying;
@@ -289,6 +353,107 @@ namespace Yujian.Prototype
             {
                 rope.enabled = true;
             }
+
+            SpawnExtraHooks();
+        }
+
+        /// <summary>
+        /// 一次左键要发射的钩爪总数：每个槽一只；装备分裂型的槽再按 <see cref="PrototypeGrappleLoadout.GetSplitHeadCount"/> 分出多个钩头。
+        /// 主钩爪已经占了第一只，这里只补剩下的。
+        /// </summary>
+        private void SpawnExtraHooks()
+        {
+            int total = 1;
+            float speed = EffectiveHookSpeed();
+
+            if (loadout != null)
+            {
+                List<GrappleType> types = loadout.GetEquippedTypes();
+
+                if (types.Count > 0)
+                {
+                    total = 0;
+
+                    for (int i = 0; i < types.Count; i++)
+                    {
+                        total += types[i] == GrappleType.Split
+                            ? Mathf.Max(1, loadout.GetSplitHeadCount())
+                            : 1;
+                    }
+                }
+            }
+
+            if (total <= 1)
+            {
+                return;
+            }
+
+            Vector3 baseVelocity = PrototypeBoatBallistics.LaunchVelocity(
+                viewCamera, speed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
+
+            for (int i = 1; i < total; i++)
+            {
+                extras.Add(CreateExtra(Scatter(baseVelocity, total)));
+            }
+        }
+
+        /// <summary>给速度加一个随机散射。只改朝向，不改速度大小。</summary>
+        private Vector3 Scatter(Vector3 baseVelocity, int total)
+        {
+            if (fireScatterDegrees <= 0f || total <= 1)
+            {
+                return baseVelocity;
+            }
+
+            float yaw = UnityEngine.Random.Range(-fireScatterDegrees, fireScatterDegrees);
+            float pitch = UnityEngine.Random.Range(-fireScatterDegrees * 0.5f, fireScatterDegrees * 0.5f);
+
+            return Quaternion.Euler(pitch, yaw, 0f) * baseVelocity;
+        }
+
+        private ExtraHook CreateExtra(Vector3 velocity)
+        {
+            GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            head.name = "HookExtra";
+            head.transform.SetParent(transform, false);
+            head.transform.localScale = Vector3.one * 0.34f;
+            head.transform.position = PrototypeBoatBallistics.LaunchPoint(viewCamera);
+
+            Collider headCollider = head.GetComponent<Collider>();
+
+            if (headCollider != null)
+            {
+                DestroySafely(headCollider);
+            }
+
+            MeshRenderer renderer = head.GetComponent<MeshRenderer>();
+
+            if (renderer != null && hookHeadMaterial != null)
+            {
+                renderer.sharedMaterial = hookHeadMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            GameObject ropeObject = new GameObject("RopeExtra");
+            ropeObject.transform.SetParent(transform, false);
+
+            LineRenderer extraRope = ropeObject.AddComponent<LineRenderer>();
+            extraRope.useWorldSpace = true;
+            extraRope.positionCount = 2;
+            extraRope.startWidth = 0.12f;
+            extraRope.endWidth = 0.07f;
+            extraRope.numCapVertices = 4;
+            extraRope.alignment = LineAlignment.View;
+            extraRope.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            extraRope.receiveShadows = false;
+            extraRope.material = PrototypeBoatMaterials.CreateUnlit(Color.white, "RopeExtraRuntime");
+
+            return new ExtraHook
+            {
+                Head = head,
+                Rope = extraRope,
+                Velocity = velocity,
+            };
         }
 
         private void EnsureHookHead()
@@ -307,7 +472,7 @@ namespace Yujian.Prototype
 
             if (headCollider != null)
             {
-                Destroy(headCollider);
+                DestroySafely(headCollider);
             }
 
             hookHeadMaterial = PrototypeBoatMaterials.CreateUnlit(new Color(1f, 0.86f, 0.45f), "HookHeadRuntime");
@@ -329,55 +494,33 @@ namespace Yujian.Prototype
                 return;
             }
 
-            Vector3 position = hookHead.transform.position;
+            HookFlightResult result = PrototypeHookFlight.Step(
+                hookHead.transform, ref hookVelocity, gravity, deltaTime, waterLevel,
+                out RaycastHit hit, out Vector3 stop);
 
-            hookVelocity += Vector3.down * (gravity * deltaTime);
-            Vector3 next = position + hookVelocity * deltaTime;
-            float stepLength = Vector3.Distance(position, next);
+            hookHead.transform.position = stop;
 
-            if (stepLength <= 0.0001f)
+            switch (result)
             {
-                BeginRetract("钩爪停住了");
-                return;
+                case HookFlightResult.Stalled:
+                    BeginRetract("钩爪停住了");
+                    return;
+
+                case HookFlightResult.Water:
+                    BeginRetract("钩爪落水了");
+                    return;
+
+                case HookFlightResult.HitEnemy:
+                    target = hit.collider.GetComponentInParent<PrototypeBoatEnemy>();
+                    Attach();
+                    return;
+
+                case HookFlightResult.HitOther:
+                    // 打到别的东西：分清「落水」和「砸到岛」，两句话对玩家意义不同
+                    BeginRetract(hit.point.y <= waterLevel + 0.25f ? "钩爪落水了" : "钩到别的东西了");
+                    return;
             }
 
-            Vector3 direction = (next - position) / stepLength;
-
-            bool hasHit = Physics.Raycast(position, direction, out RaycastHit hit, stepLength,
-                PrototypeBoatLayers.HookMask, QueryTriggerInteraction.Ignore);
-
-            float toWater = PrototypeBoatBallistics.WaterContactDistance(position, next, waterLevel);
-
-            if (toWater >= 0f && (!hasHit || toWater < hit.distance))
-            {
-                hookHead.transform.position = position + direction * toWater;
-                BeginRetract("钩爪落水了");
-                return;
-            }
-
-            if (hasHit)
-            {
-                hookHead.transform.position = hit.point;
-
-                int layer = hit.collider.gameObject.layer;
-
-                if (PrototypeBoatLayers.IsEnemyLayer(layer))
-                {
-                    PrototypeBoatEnemy enemy = hit.collider.GetComponentInParent<PrototypeBoatEnemy>();
-
-                    if (enemy != null && enemy.IsAlive)
-                    {
-                        target = enemy;
-                        Attach();
-                        return;
-                    }
-                }
-
-                BeginRetract(PrototypeBoatLayers.IsWaterLayer(layer) ? "钩爪落水了" : "钩到别的东西了");
-                return;
-            }
-
-            hookHead.transform.position = next;
             DrawRope();
         }
 
@@ -422,12 +565,18 @@ namespace Yujian.Prototype
             }
 
             state = State.Tension;
-            gauge = gaugeOnHook;
+
+            // 钉在命中点：钩头留在它打中的位置，绳子也到这里为止
+            attachPoint = hookHead != null ? hookHead.transform.position : target.transform.position;
+
+            // 耐力在敌人身上：钩住即给它一个起始值，之后由转动推着走
+            target.BeginStamina();
             pendingDegrees = 0f;
             revolutionAccumulator = 0f;
 
-            target.TakeDamage(hookDamage);
+            target.TakeDamage(RollHookDamage());
 
+            PlayHookHit();
             hud.SetPrompt("钩住了！逆时针拖动鼠标转摇杆");
             hud.SetState("拉锯中");
         }
@@ -451,6 +600,40 @@ namespace Yujian.Prototype
         }
 
         /// <summary>
+        /// 退出战斗时复位状态机。
+        /// 绳索和钩头挂在战斗物体下（不随船销毁），所以要主动关掉，
+        /// 否则下次进来会看到一根还在半空中的绳子。
+        /// </summary>
+        public void ResetForBattle()
+        {
+            DestroyAllExtras();
+
+            target = null;
+            state = State.Idle;
+            pendingDegrees = 0f;
+            revolutionAccumulator = 0f;
+            previousMouseDelta = Vector2.zero;
+            crankAngleDegrees = 0f;
+            successFovKick = 0f;
+            revolutionFovKick = 0f;
+
+            if (hookHead != null)
+            {
+                hookHead.SetActive(false);
+            }
+
+            if (rope != null)
+            {
+                rope.enabled = false;
+            }
+
+            if (preview != null)
+            {
+                preview.enabled = false;
+            }
+        }
+
+        /// <summary>
         /// 每帧由操控层喂进来的鼠标位移**向量**（不是单个分量）。
         ///
         /// 2026-12-05 改成「真画圈」判定：
@@ -464,7 +647,7 @@ namespace Yujian.Prototype
         /// <param name="deltaTime">本帧时长，用于把转角换成角速度。</param>
         public void ApplyMouseTurn(Vector2 mouseDelta, float deltaTime)
         {
-            if (state != State.Tension && state != State.Reeling)
+            if (state != State.Tension && state != State.Reeling && !HasEngagedExtras())
             {
                 // 不在拉锯/收绳：清掉方向基准，下次进拉锯从新方向重新起算
                 previousMouseDelta = Vector2.zero;
@@ -543,7 +726,27 @@ namespace Yujian.Prototype
             if (steps > 0)
             {
                 pendingDegrees -= steps * gaugeDegreesPerStep;
-                gauge = Mathf.Min(100f, gauge + steps * gaugeGainPerStep);
+
+                // 攻击型：每 10 级额外增加每次结算的槽获取量
+                int bonus = loadout != null ? loadout.GetStrikeGaugeBonusSteps() : 0;
+
+                if (target != null)
+                {
+                    target.AddStamina(steps * (target.StaminaGainPerStep + bonus));
+                }
+
+                // 附加钩爪咬住的其它怪：各自一条槽，同时推进
+                for (int i = 0; i < extras.Count; i++)
+                {
+                    PrototypeBoatEnemy extraTarget = extras[i] != null ? extras[i].Target : null;
+
+                    if (extraTarget == null || extraTarget == target || !extraTarget.IsAlive)
+                    {
+                        continue;
+                    }
+
+                    extraTarget.AddStamina(steps * (extraTarget.StaminaGainPerStep + bonus));
+                }
             }
 
             // 转圈伤害：转满 360° 打一次，转得再快也按整圈结算
@@ -560,10 +763,26 @@ namespace Yujian.Prototype
                 hud.SetGauge(Gauge01, new Color(0.4f, 1f, 0.55f));
             }
 
-            if (gauge >= 100f)
+            if (target != null && target.IsStaminaFull)
             {
-                gauge = 100f;
                 Smash();
+            }
+
+            // 附加钩爪的目标：满了各吃一记，清槽后继续拉（主钩爪那条走 Smash() 的收尾流程）
+            for (int i = 0; i < extras.Count; i++)
+            {
+                PrototypeBoatEnemy extraTarget = extras[i] != null ? extras[i].Target : null;
+
+                if (extraTarget == null || extraTarget == target || !extraTarget.IsAlive)
+                {
+                    continue;
+                }
+
+                if (extraTarget.IsStaminaFull)
+                {
+                    SmashTarget(extraTarget);
+                    extraTarget.BeginStamina();
+                }
             }
         }
 
@@ -577,7 +796,28 @@ namespace Yujian.Prototype
                 return;
             }
 
-            gauge = Mathf.Max(0f, gauge - steps * gaugeLossPerStep);
+            if (target != null)
+            {
+                target.DrainStamina(steps * target.StaminaLossPerStep);
+            }
+
+            for (int i = extras.Count - 1; i >= 0; i--)
+            {
+                ExtraHook hook = extras[i];
+
+                if (hook == null || hook.Target == null)
+                {
+                    continue;
+                }
+
+                hook.Target.DrainStamina(steps * hook.Target.StaminaLossPerStep);
+
+                if (hook.Target.Stamina01 <= 0f)
+                {
+                    // 这只崩了：单独脱开收回，不影响其它目标
+                    RetractExtra(hook);
+                }
+            }
 
             if (hud != null)
             {
@@ -585,34 +825,50 @@ namespace Yujian.Prototype
                 hud.SetPrompt("转反了！逆时针转回来");
             }
 
-            if (gauge <= 0f)
+            if (target == null || target.Stamina01 <= 0f)
             {
-                gauge = 0f;
                 BeginReel("攻击槽耗尽 —— 钩爪脱开了，逆时针把钩爪收回来");
             }
         }
 
-        /// <summary>每转满一圈的伤害。判定敌人还活着才打，避免对着尸体转圈刷伤害。</summary>
+        /// <summary>每转满一圈的伤害 + 反馈。判定敌人还活着才打，避免对着尸体转圈刷伤害。</summary>
         private void ApplyRevolutionDamage()
         {
-            if (target == null || !target.IsAlive)
-            {
-                return;
-            }
+            // 屏幕反馈：FOV 收缩一下。和伤害解耦，哪怕每圈伤害配成 0，转满一圈也该有回应。
+            revolutionFovKick = 1f;
 
             if (damagePerRevolution <= 0f)
             {
                 return;
             }
 
-            target.TakeDamage(damagePerRevolution);
+            // 攻击型：每圈伤害 × 等级倍率（1.05^(L-1)）
+            float multiplier = loadout != null ? loadout.GetStrikeDamageMultiplier() : 1f;
+            int damage = Mathf.RoundToInt(damagePerRevolution * multiplier);
 
-            if (hud != null)
+            // 所有咬住的目标各吃一次（主目标 + 附加钩爪的目标，已去重）
+            List<PrototypeBoatEnemy> engaged = CollectEngagedTargets();
+
+            for (int i = 0; i < engaged.Count; i++)
             {
-                hud.FlashDamage($"{damagePerRevolution:0} 伤害");
+                if (!engaged[i].IsAlive)
+                {
+                    continue;
+                }
+
+                engaged[i].TakeDamage(damage);
+            }
+
+            if (engaged.Count > 0)
+            {
+                PlayDamageTick();
+            }
+
+            if (hud != null && engaged.Count > 0)
+            {
+                hud.FlashDamage(engaged.Count > 1 ? $"{damage:0} 伤害 ×{engaged.Count}" : $"{damage:0} 伤害");
             }
         }
-
         /// <summary>槽耗尽：钩爪脱开，留在原地，等玩家摇回来。不瞬移回手。</summary>
         private void BeginReel(string message)
         {
@@ -638,9 +894,11 @@ namespace Yujian.Prototype
             {
                 rope.enabled = true;
             }
+
+            // 收绳时其余钩爪一并收回（它们的目标已经崩了）
+            RetractAllExtras();
         }
 
-        /// <summary>收绳：按转动角度把钩头往枪口拉。绳子画出来，玩家能看到进度。</summary>
         private void ReelIn(float degrees)
         {
             if (hookHead == null || viewCamera == null)
@@ -687,7 +945,14 @@ namespace Yujian.Prototype
 
         public void Tick(float deltaTime, Vector3 netVelocity, Vector3 inputVelocity)
         {
+            // 懒加载养成数据：本组件没有自己的 Awake（靠 Combat 注入），
+            // 而养成组件和它在同一个物体上，第一次 Tick 时找一次就够。
+            if (loadout == null)
+            {
+                loadout = GetComponent<PrototypeGrappleLoadout>();
+            }
             UpdateTrajectoryPreview();
+            TickExtras(deltaTime);
 
             if (state == State.Flying)
             {
@@ -719,16 +984,36 @@ namespace Yujian.Prototype
                 return;
             }
 
-            gauge -= decayPerSecond * deltaTime;
+            // 耐力在敌人身上：拉锯期间由敌人自己掉，掉光即脱钩
+            target.DecayStamina(deltaTime);
 
-            if (gauge <= 0f)
+            if (target.Stamina01 <= 0f)
             {
-                gauge = 0f;
                 BeginReel("攻击槽耗尽 —— 钩爪脱开了，逆时针把钩爪收回来");
                 return;
             }
 
             float distance = Vector3.Distance(boat.position, target.transform.position);
+
+            // 震动型：拉锯期间按固定间隔持续掉血（不消耗耐力，纯输出）。
+            // 用 while 而不是 if：万一某帧卡顿（interval 很短时会追帧），
+            // 一次性补足欠下的几次，避免「帧率越低伤害越少」。
+            if (loadout != null)
+            {
+                float tickDamage = loadout.GetShockTickDamage();
+
+                if (tickDamage > 0f)
+                {
+                    float interval = Mathf.Max(0.05f, loadout.GetShockTickInterval());
+                    shockTimer += deltaTime;
+
+                    while (shockTimer >= interval && target.IsAlive)
+                    {
+                        shockTimer -= interval;
+                        target.TakeDamage(tickDamage);
+                    }
+                }
+            }
 
             DrawRope();
 
@@ -745,7 +1030,13 @@ namespace Yujian.Prototype
         /// </summary>
         private Color ResolveGaugeColor()
         {
-            return gauge > gaugeOnHook
+            if (target == null)
+            {
+                return new Color(1f, 0.72f, 0.3f);
+            }
+
+            // 耐力过了起始值（25%）就说明玩家在有效推进，给绿色正反馈
+            return target.Stamina01 > 0.25f
                 ? new Color(0.4f, 1f, 0.55f)
                 : new Color(1f, 0.72f, 0.3f);
         }
@@ -766,16 +1057,396 @@ namespace Yujian.Prototype
 
             Vector3 tip = headDriven && hookHead != null
                 ? hookHead.transform.position
-                : target.transform.position;
+                : attachPoint;
 
             rope.SetPosition(0, Muzzle());
             rope.SetPosition(1, tip);
         }
 
+        /// <summary>
+        /// 编辑期调用 Destroy 会报错且不销毁（Unity 的限制）。
+        /// 走这个包装，编辑期用 DestroyImmediate，运行期照常 Destroy。
+        /// </summary>
+        private static void DestroySafely(UnityEngine.Object target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(target);
+            }
+            else
+            {
+                DestroyImmediate(target);
+            }
+        }
+
+        private void PlayHookHit() => ResolveAudio()?.PlayHookHit();
+
+        private void PlayDamageTick() => ResolveAudio()?.PlayDamageTick();
+
+        private void PlayCrit() => ResolveAudio()?.PlayCrit();
+
+        private void PlayGaugeFull() => ResolveAudio()?.PlayGaugeFull();
+
+        /// <summary>同物体上的音效组件；没有就返回 null（不报错，没声音而已）。</summary>
+        private PrototypeBoatAudio ResolveAudio()
+        {
+            if (audio == null)
+            {
+                audio = GetComponent<PrototypeBoatAudio>();
+            }
+
+            return audio;
+        }
+
+        /// <summary>强化后的钩爪伤害（不含暴击）。</summary>
+        private float EffectiveHookDamage()
+        {
+            return PrototypeGrappleDamage.BaseDamage(hookDamage, loadout);
+        }
+
+        /// <summary>钩爪命中伤害：按暴击率掷一次。暴击率来自工作间强化。</summary>
+        private float RollHookDamage()
+        {
+            bool isCrit = UnityEngine.Random.value < PrototypeGrappleDamage.CritChance(loadout);
+
+            if (isCrit)
+            {
+                PlayCrit();
+            }
+
+            return PrototypeGrappleDamage.WithCrit(EffectiveHookDamage(), isCrit, critMultiplier);
+        }
+
+        /// <summary>强化后的抛出力度。弹道预览要用同一个值，否则预览和实弹不一致。</summary>
+        private float EffectiveHookSpeed()
+        {
+            float multiplier = loadout != null ? loadout.GetThrowSpeedMultiplier() : 1f;
+            return hookSpeed * multiplier;
+        }
+
+        // ---------------- 附加钩爪 ----------------
+
+        /// <summary>每帧推进所有附加钩爪：飞行 / 咬住后保持绳子 / 收回。</summary>
+        private void TickExtras(float deltaTime)
+        {
+            // 附加钩爪咬住的怪也要随时间内耗，否则它们永远不会脱钩。
+            // 用去重列表扣，避免「同一只怪被 3 只钩爪咬住 → 衰减三倍」。
+            List<PrototypeBoatEnemy> decaying = CollectEngagedTargets();
+
+            for (int i = 0; i < decaying.Count; i++)
+            {
+                if (decaying[i] != target)
+                {
+                    decaying[i].DecayStamina(deltaTime);
+                }
+            }
+
+            for (int i = extras.Count - 1; i >= 0; i--)
+            {
+                ExtraHook hook = extras[i];
+
+                if (hook == null || hook.Head == null)
+                {
+                    extras.RemoveAt(i);
+                    continue;
+                }
+
+                // 目标被打碎：脱开并收回
+                if (hook.Target != null && !hook.Target.IsAlive)
+                {
+                    hook.Target = null;
+                    hook.Retracting = true;
+                }
+
+                if (hook.Target != null)
+                {
+                    UpdateExtraRope(hook, hook.Anchor);
+                    continue;
+                }
+
+                if (hook.Retracting)
+                {
+                    AdvanceExtraRetract(hook, i, deltaTime);
+                    continue;
+                }
+
+                AdvanceExtraFlight(hook, i, deltaTime);
+            }
+        }
+
+        private void AdvanceExtraFlight(ExtraHook hook, int index, float deltaTime)
+        {
+            HookFlightResult result = PrototypeHookFlight.Step(
+                hook.Head.transform, ref hook.Velocity, gravity, deltaTime, waterLevel,
+                out RaycastHit hit, out Vector3 stop);
+
+            hook.Head.transform.position = stop;
+
+            switch (result)
+            {
+                case HookFlightResult.HitEnemy:
+                    AttachExtra(hook, hit.collider.GetComponentInParent<PrototypeBoatEnemy>(), hit.point);
+                    return;
+
+                case HookFlightResult.Flying:
+                    UpdateExtraRope(hook, stop);
+                    return;
+
+                default:
+                    RetractExtra(hook);
+                    return;
+            }
+        }
+
+        private void AttachExtra(ExtraHook hook, PrototypeBoatEnemy enemy, Vector3 point)
+        {
+            hook.Target = enemy;
+            hook.Anchor = point;
+
+            // 同一只怪只初始化一次耐力：多只钩爪咬同一只时共用同一条槽
+            if (!IsTargetEngaged(enemy))
+            {
+                enemy.BeginStamina();
+            }
+
+            enemy.TakeDamage(RollHookDamage());
+            PlayHookHit();
+            UpdateExtraRope(hook, point);
+        }
+
+        private void AdvanceExtraRetract(ExtraHook hook, int index, float deltaTime)
+        {
+            Vector3 position = hook.Head.transform.position;
+            Vector3 toMuzzle = Muzzle() - position;
+            float step = hookRetractSpeed * deltaTime;
+
+            if (toMuzzle.magnitude <= step)
+            {
+                DestroyExtra(hook);
+                return;
+            }
+
+            hook.Head.transform.position = position + toMuzzle.normalized * step;
+            UpdateExtraRope(hook, hook.Head.transform.position);
+        }
+
+        private void RetractExtra(ExtraHook hook)
+        {
+            hook.Target = null;
+            hook.Retracting = true;
+        }
+
+        private void RetractAllExtras()
+        {
+            for (int i = 0; i < extras.Count; i++)
+            {
+                if (extras[i] != null)
+                {
+                    RetractExtra(extras[i]);
+                }
+            }
+        }
+
+        private void DestroyExtra(ExtraHook hook)
+        {
+            if (hook.Head != null)
+            {
+                DestroySafely(hook.Head);
+            }
+
+            if (hook.Rope != null)
+            {
+                DestroySafely(hook.Rope.gameObject);
+            }
+
+            extras.Remove(hook);
+        }
+
+        private void DestroyAllExtras()
+        {
+            for (int i = extras.Count - 1; i >= 0; i--)
+            {
+                ExtraHook hook = extras[i];
+
+                if (hook == null)
+                {
+                    extras.RemoveAt(i);
+                    continue;
+                }
+
+                if (hook.Head != null)
+                {
+                    DestroySafely(hook.Head);
+                }
+
+                if (hook.Rope != null)
+                {
+                    DestroySafely(hook.Rope.gameObject);
+                }
+
+                extras.RemoveAt(i);
+            }
+        }
+
+        private void UpdateExtraRope(ExtraHook hook, Vector3 tip)
+        {
+            if (hook.Rope == null)
+            {
+                return;
+            }
+
+            hook.Rope.SetPosition(0, Muzzle());
+            hook.Rope.SetPosition(1, tip);
+        }
+
+        /// <summary>还有没有附加钩爪咬着活着的目标。</summary>
+        private bool HasEngagedExtras()
+        {
+            for (int i = 0; i < extras.Count; i++)
+            {
+                ExtraHook hook = extras[i];
+
+                if (hook != null && hook.Target != null && hook.Target.IsAlive)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>这只怪是不是已经被某只钩爪咬住（主钩爪或附加）。</summary>
+        private bool IsTargetEngaged(PrototypeBoatEnemy enemy)
+        {
+            if (enemy == null)
+            {
+                return false;
+            }
+
+            if (target == enemy)
+            {
+                return true;
+            }
+
+            for (int i = 0; i < extras.Count; i++)
+            {
+                if (extras[i] != null && extras[i].Target == enemy)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>所有咬住的敌人（去重）。转向、每圈伤害都按它遍历。</summary>
+        private List<PrototypeBoatEnemy> CollectEngagedTargets()
+        {
+            List<PrototypeBoatEnemy> list = new List<PrototypeBoatEnemy>();
+
+            if (target != null && target.IsAlive)
+            {
+                list.Add(target);
+            }
+
+            for (int i = 0; i < extras.Count; i++)
+            {
+                ExtraHook hook = extras[i];
+
+                if (hook == null || hook.Target == null || !hook.Target.IsAlive)
+                {
+                    continue;
+                }
+
+                if (!list.Contains(hook.Target))
+                {
+                    list.Add(hook.Target);
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// 主钩爪收尾时，如果还有附加钩爪咬在别的怪身上，就把它提升为主钩爪，
+        /// 让拉锯继续——否则主钩爪一断，整条攻击槽就停了，多钩等于白搭。
+        /// </summary>
+        private bool TryPromoteExtra()
+        {
+            for (int i = 0; i < extras.Count; i++)
+            {
+                ExtraHook hook = extras[i];
+
+                if (hook == null || hook.Target == null || !hook.Target.IsAlive)
+                {
+                    continue;
+                }
+
+                target = hook.Target;
+                attachPoint = hook.Anchor;
+                state = State.Tension;
+                pendingDegrees = 0f;
+                revolutionAccumulator = 0f;
+                shockTimer = 0f;
+
+                if (hookHead != null)
+                {
+                    hookHead.SetActive(true);
+                    hookHead.transform.position = hook.Anchor;
+                }
+
+                if (rope != null)
+                {
+                    rope.enabled = true;
+                }
+
+                hud.SetPrompt("钩住了！逆时针拖动鼠标转摇杆");
+                hud.SetState("拉锯中");
+
+                DestroyExtra(hook);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>对指定敌人打一记重击（槽满）。多钩时每只被咬住的各吃一次。</summary>
+        private void SmashTarget(PrototypeBoatEnemy enemy)
+        {
+            if (enemy == null || !enemy.IsAlive)
+            {
+                return;
+            }
+
+            float damage = PrototypeGrappleDamage.SmashDamage(
+                EffectiveHookDamage(), critMultiplier, loadout, enemy.MaxHealth);
+
+            enemy.TakeDamage(damage);
+            PlayGaugeFull();
+
+            OnSmash?.Invoke(damage);
+            successFovKick = 1f;
+
+            if (hud != null)
+            {
+                hud.FlashDamage($"{damage:0} 伤害！");
+            }
+        }
+
         private void Smash()
         {
-            float damage = target.SmashDamage;
+            // 默认：钩爪常规伤害的暴击倍数 —— 这样它永远跟着钩爪伤害走，
+            // 调高钩爪，暴击一起变强，不用两头对表。
+            float damage = PrototypeGrappleDamage.SmashDamage(
+                EffectiveHookDamage(), critMultiplier, loadout, target != null ? target.MaxHealth : 0f);
+
             target.TakeDamage(damage);
+            PlayGaugeFull();
 
             OnSmash?.Invoke(damage);
             successFovKick = 1f;
@@ -790,12 +1461,26 @@ namespace Yujian.Prototype
 
         private void Finish(bool success, string message)
         {
+            // 还有附加钩爪咬着活着的目标：让它接管，拉锯继续。
+            // 不做这一步的话，主目标一碎整条攻击槽就停了，多钩等于白搭。
+            if (TryPromoteExtra())
+            {
+                if (hud != null && success)
+                {
+                    hud.FlashDamage(message);
+                }
+
+                return;
+            }
+
             target = null;
             state = State.Idle;
-            gauge = 0f;
             pendingDegrees = 0f;
             revolutionAccumulator = 0f;
             previousMouseDelta = Vector2.zero;
+
+            // 震动型的计时器要跟着钩爪一起归零，否则下一次钩上会立刻补一记持续伤害
+            shockTimer = 0f;
 
             if (hookHead != null)
             {
@@ -816,16 +1501,32 @@ namespace Yujian.Prototype
             }
         }
 
-        /// <summary>重击时的视野冲击，由操控层每帧读走。</summary>
+        /// <summary>
+        /// 视野冲击。由操控层每帧读走，加到 Camera.fieldOfView 上。
+        ///
+        /// 两个来源，方向相反，这是刻意的：
+        ///   · 重击（Smash）：**正值** → FOV 变大 → 画面拉远，冲击感；
+        ///   · 每转一圈：**负值** → FOV 变小 → 画面轻微放大，像「往前顶了一下」。
+        /// 一圈的反馈如果是拉远，玩家会觉得在退开；缩小才对得上「用力拽」的动作。
+        /// </summary>
         public float ConsumeFovKick(float deltaTime)
         {
-            if (successFovKick <= 0f)
+            float kick = 0f;
+
+            if (successFovKick > 0f)
             {
-                return 0f;
+                successFovKick = Mathf.Max(0f, successFovKick - deltaTime * 3.5f);
+                kick += Mathf.Sin(successFovKick * Mathf.PI) * 6f;
             }
 
-            successFovKick = Mathf.Max(0f, successFovKick - deltaTime * 3.5f);
-            return Mathf.Sin(successFovKick * Mathf.PI) * 6f;
+            if (revolutionFovKick > 0f)
+            {
+                // 衰减比重击快：一圈的反馈要短促，否则连续转圈时会糊成一片
+                revolutionFovKick = Mathf.Max(0f, revolutionFovKick - deltaTime * 5.5f);
+                kick -= Mathf.Sin(revolutionFovKick * Mathf.PI) * 3.5f;
+            }
+
+            return kick;
         }
     }
 }

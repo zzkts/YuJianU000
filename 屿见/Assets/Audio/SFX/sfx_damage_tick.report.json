@@ -1,0 +1,104 @@
+{
+  "tool": "game-music-toolkit",
+  "toolVersion": "1.0.0",
+  "spec": {
+    "kind": "sfx",
+    "name": "sfx_damage_tick",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": null,
+    "mood": null,
+    "tempo": null,
+    "key": "A",
+    "scale": null,
+    "bars": 16,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": false,
+    "density": null,
+    "reverb": null,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": null,
+    "properties": {},
+    "preset": "blip",
+    "duration": 0.07,
+    "gain": 0.75
+  },
+  "music": {
+    "kind": "sfx",
+    "preset": "blip",
+    "description": "文字提示音：极短高频点音",
+    "durationSeconds": 0.07
+  },
+  "render": {
+    "samples": 3087,
+    "sampleRate": 44100,
+    "durationSeconds": 0.07,
+    "loop": false,
+    "loopStart": 0,
+    "loopEnd": 3087,
+    "notesRendered": 1,
+    "tailSeconds": 0.0,
+    "normalizeGain": 1.0,
+    "stats": {
+      "peak": 0.668438,
+      "peakDbfs": -3.499,
+      "rms": 0.119798,
+      "rmsDbfs": -18.431,
+      "crestFactorDb": 14.932,
+      "dcOffset": 0.0,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "ok": true,
+    "verdicts": [
+      "通过"
+    ],
+    "reasons": [],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\SFX\\sfx_damage_tick.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 3087,
+      "durationSeconds": 0.07,
+      "dataBytes": 12348,
+      "fileBytes": 12392,
+      "loop": null,
+      "hasSmplChunk": false,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.668396,
+      "peakDbfs": -3.499,
+      "rms": 0.119787,
+      "rmsDbfs": -18.432,
+      "crestFactorDb": 14.93,
+      "dcOffset": 5.8e-07,
+      "clippedSamples": 0,
+      "silentRatio": 0.2122,
+      "dominantFrequencyHz": 1205.86,
+      "dominantMagnitude": 0.01786,
+      "spectralCentroidHz": 1224.8,
+      "expectedDurationSeconds": 0.07,
+      "durationDeltaSeconds": 0.0
+    }
+  },
+  "files": [
+    {
+      "path": "sfx_damage_tick.spec.json",
+      "bytes": 411,
+      "sha256": "7a00634c86980844ed6463b9f3e7b98c6e2f44f9b61a693e708b9b49d3d31015"
+    },
+    {
+      "path": "sfx_damage_tick.wav",
+      "bytes": 12392,
+      "sha256": "893a18de2416d879ab0542e72b3c4b4e4360f43d9d7541b43ab8e62aeda21ebb"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -80,7 +81,11 @@ namespace Yujian.Prototype
         private Transform boat;
         private Transform cameraTransform;
         private PrototypeBoatGrapple grapple;
-        private PrototypeBoatHud hud;
+        /// <summary>
+        /// 提示语出口。原来直接持有 <see cref="PrototypeBoatHud"/>，等于操控层认识表现层；
+        /// 改成委托后，谁知道怎么显示谁去接。
+        /// </summary>
+        private Action<string> onPrompt;
         private float waterLevel = -1.4f;
         private IReadOnlyList<PrototypeBoatEnemy> obstacles;
 
@@ -103,13 +108,13 @@ namespace Yujian.Prototype
 
         /// <summary>由 <see cref="PrototypeBoatCombat"/> 注入依赖。</summary>
         public void Initialize(Transform boatTransform, Camera camera, PrototypeBoatGrapple grappleRef,
-            PrototypeBoatHud hudRef, float waterY, IReadOnlyList<PrototypeBoatEnemy> enemyList)
+            Action<string> promptHandler, float waterY, IReadOnlyList<PrototypeBoatEnemy> enemyList)
         {
             boat = boatTransform;
             obstacles = enemyList;
             cameraTransform = camera != null ? camera.transform : null;
             grapple = grappleRef;
-            hud = hudRef;
+            onPrompt = promptHandler;
             waterLevel = waterY;
 
             // 相机的初始朝向对齐船头，之后两者各转各的
@@ -169,6 +174,30 @@ namespace Yujian.Prototype
 
             position.y = waterLevel + boatHeight + Mathf.Sin(bobPhase * bobFrequency) * bobAmplitude;
             boat.position = position;
+        }
+
+        /// <summary>
+        /// 重新进入战斗时把船摆回起点、视角扶正。
+        ///
+        /// 只改 boat.position 不够：本组件缓存的 <see cref="boatYaw"/> / <see cref="lookYaw"/> / pitch
+        /// 还是上一轮的值，下次读视角会从旧朝向接着算，表现为「一进场画面就歪着」。
+        /// </summary>
+        public void ResetPose(Vector3 position, float yawDegrees)
+        {
+            boatYaw = yawDegrees;
+            lookYaw = yawDegrees;
+            pitch = 0f;
+
+            if (boat != null)
+            {
+                boat.position = position;
+                boat.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            }
+
+            if (cameraTransform != null)
+            {
+                cameraTransform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            }
         }
 
         /// <summary>
@@ -250,9 +279,9 @@ namespace Yujian.Prototype
 
             lookLockTarget = target;
 
-            if (target != null && hud != null)
+            if (target != null)
             {
-                hud.SetPrompt("钩住了 —— 逆时针拖动鼠标转摇杆");
+                onPrompt?.Invoke("钩住了 —— 逆时针拖动鼠标转摇杆");
             }
         }
 
@@ -352,10 +381,7 @@ namespace Yujian.Prototype
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
 
-            if (hud != null)
-            {
-                hud.SetPrompt(locked ? "左键发射钩爪，钩住垃圾聚合体" : "鼠标已解锁 —— 按 Esc 重新锁定");
-            }
+            onPrompt?.Invoke(locked ? "左键发射钩爪，钩住垃圾聚合体" : "鼠标已解锁 —— 按 Esc 重新锁定");
         }
     }
 }

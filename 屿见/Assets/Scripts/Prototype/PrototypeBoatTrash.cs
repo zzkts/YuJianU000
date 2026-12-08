@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Yujian.Prototype
@@ -36,11 +37,17 @@ namespace Yujian.Prototype
         /// <summary>已经被收走了。避免同一帧被「船碰到」和「渔网罩住」重复结算。</summary>
         public bool IsCollected => collected;
 
+        /// <summary>
+        /// 任意一块垃圾被收走。用静态事件是因为垃圾由战利品组件在运行时成批创建，
+        /// 逐个注入回调反而要在两个文件之间绕一圈；订阅方负责在销毁时退订。
+        /// </summary>
+        public static event Action Collected;
+
         private void Awake()
         {
             anchor = transform.position;
-            bobPhase = Random.Range(0f, Mathf.PI * 2f);
-            driftPhase = Random.Range(0f, Mathf.PI * 2f);
+            bobPhase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            driftPhase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
 
             meshRenderer = GetComponentInChildren<MeshRenderer>(true);
 
@@ -83,11 +90,7 @@ namespace Yujian.Prototype
             }
 
             collected = true;
-
-            if (PrototypeBoatCombat.Instance != null)
-            {
-                PrototypeBoatCombat.Instance.AddTrashCollected();
-            }
+            Collected?.Invoke();
 
             if (meshRenderer != null)
             {

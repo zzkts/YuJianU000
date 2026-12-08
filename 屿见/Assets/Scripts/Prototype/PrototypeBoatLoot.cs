@@ -30,10 +30,45 @@ namespace Yujian.Prototype
 
         private readonly List<PrototypeBoatTrash> loose = new List<PrototypeBoatTrash>();
         private PrototypeBoatHud hud;
+        private PrototypeGrappleLoadout loadout;
         private float waterLevel = -1.4f;
+
+        /// <summary>
+        /// 退出战斗时清掉海面上还没被捡走的垃圾，并把累计数归零。
+        ///
+        /// 垃圾物体挂在战斗物体下、不会随船销毁，不清的话下次进战斗会在
+        /// 上一轮的旧位置看到散落物，而船已经回到起点，等于凭空多了一堆垃圾。
+        /// </summary>
+        public void ResetForBattle()
+        {
+            for (int i = 0; i < loose.Count; i++)
+            {
+                if (loose[i] != null)
+                {
+                    Destroy(loose[i].gameObject);
+                }
+            }
+
+            loose.Clear();
+            Collected = 0;
+        }
 
         /// <summary>累计回收数量。</summary>
         public int Collected { get; private set; }
+
+        /// <summary>
+        /// 取走本轮累计数并清零。
+        ///
+        /// 退出战斗结算垃圾时必须用这个而不是直接读 <see cref="Collected"/>：
+        /// 战利品组件是跨轮次复用的，不清零的话第二轮退出会把「第一轮 + 第二轮」
+        /// 一起再存一遍，玩家凭空多拿第一轮的垃圾。
+        /// </summary>
+        public int TakeCollected()
+        {
+            int value = Collected;
+            Collected = 0;
+            return value;
+        }
 
         /// <summary>场上还没收走的数量。调试用。</summary>
         public int LooseCount => loose.Count;
@@ -43,6 +78,12 @@ namespace Yujian.Prototype
         {
             hud = hudRef;
             waterLevel = waterY;
+
+            // 同物体上的养成组件：垃圾量强化从这里读
+            if (loadout == null)
+            {
+                loadout = GetComponent<PrototypeGrappleLoadout>();
+            }
         }
 
         /// <summary>
@@ -52,12 +93,14 @@ namespace Yujian.Prototype
         /// </summary>
         public void SpawnForEnemy(Vector3 position)
         {
-            if (lootPerEnemy <= 0)
+            int count = lootPerEnemy + (loadout != null ? loadout.GetLootBonus() : 0);
+
+            if (count <= 0)
             {
                 return;
             }
 
-            for (int i = 0; i < lootPerEnemy; i++)
+            for (int i = 0; i < count; i++)
             {
                 float angle = Random.Range(0f, Mathf.PI * 2f);
                 float radius = scatterRadius * Mathf.Sqrt(Random.value);
@@ -141,9 +184,26 @@ namespace Yujian.Prototype
         }
 
         /// <summary>每收到一块就 +1，由 <see cref="PrototypeBoatTrash.Collect"/> 回调。</summary>
+        [Header("产出")]
+        [Tooltip("每个垃圾碎块折算成多少单位垃圾（含）。2026-12-06 经济调整：40~60 随机")]
+        [SerializeField, Min(1)] private int unitsPerPieceMin = 40;
+
+        [Tooltip("每个垃圾碎块折算成多少单位垃圾（含上限）")]
+        [SerializeField, Min(1)] private int unitsPerPieceMax = 60;
+
+        /// <summary>
+        /// 回收一个碎块。按 40~60 随机折算成单位数。
+        ///
+        /// 为什么不是 +1：升级花费是按「单位」定的（一级 500 起），
+        /// 如果一碎块只算 1 单位，一局 30 个单位连一级都买不起。
+        /// 改成 40~60 之后一局约 1200~1800 单位，正好对上升级曲线。
+        /// </summary>
         public void AddCollected()
         {
-            Collected++;
+            int min = Mathf.Max(1, unitsPerPieceMin);
+            int max = Mathf.Max(min, unitsPerPieceMax);
+
+            Collected += Random.Range(min, max + 1);
 
             if (hud != null)
             {

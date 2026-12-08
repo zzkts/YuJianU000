@@ -1,0 +1,104 @@
+{
+  "tool": "game-music-toolkit",
+  "toolVersion": "1.0.0",
+  "spec": {
+    "kind": "sfx",
+    "name": "sfx_gauge_full",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": null,
+    "mood": null,
+    "tempo": null,
+    "key": "A",
+    "scale": null,
+    "bars": 16,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": false,
+    "density": null,
+    "reverb": null,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": null,
+    "properties": {},
+    "preset": "levelup",
+    "duration": 1.15,
+    "gain": 1.0
+  },
+  "music": {
+    "kind": "sfx",
+    "preset": "levelup",
+    "description": "升级：大调琶音 + 钟琴尾音",
+    "durationSeconds": 1.15
+  },
+  "render": {
+    "samples": 50714,
+    "sampleRate": 44100,
+    "durationSeconds": 1.15,
+    "loop": false,
+    "loopStart": 0,
+    "loopEnd": 50714,
+    "notesRendered": 1,
+    "tailSeconds": 0.0,
+    "normalizeGain": 1.0,
+    "stats": {
+      "peak": 0.891251,
+      "peakDbfs": -1.0,
+      "rms": 0.205917,
+      "rmsDbfs": -13.726,
+      "crestFactorDb": 12.726,
+      "dcOffset": -0.0,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "ok": true,
+    "verdicts": [
+      "通过"
+    ],
+    "reasons": [],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\SFX\\sfx_gauge_full.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 50714,
+      "durationSeconds": 1.15,
+      "dataBytes": 202856,
+      "fileBytes": 202900,
+      "loop": null,
+      "hasSmplChunk": false,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.891205,
+      "peakDbfs": -1.0,
+      "rms": 0.205901,
+      "rmsDbfs": -13.727,
+      "crestFactorDb": 12.73,
+      "dcOffset": 1e-07,
+      "clippedSamples": 0,
+      "silentRatio": 0.0886,
+      "dominantFrequencyHz": 1313.53,
+      "dominantMagnitude": 0.25093,
+      "spectralCentroidHz": 3437.4,
+      "expectedDurationSeconds": 1.15,
+      "durationDeltaSeconds": 0.0
+    }
+  },
+  "files": [
+    {
+      "path": "sfx_gauge_full.spec.json",
+      "bytes": 412,
+      "sha256": "f0ac466e93b99b5c1d0efae88ec891ece408ffdc48f43b292504db15ef8d5c27"
+    },
+    {
+      "path": "sfx_gauge_full.wav",
+      "bytes": 202900,
+      "sha256": "5e4794e75b326498f52d41f6151a7bc3f406baed27a563d1c1080d8b8d5f3a3f"
+    }
+  ]
+}

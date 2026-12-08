@@ -19,6 +19,15 @@ namespace Yujian.Prototype
     public class PrototypeSceneTakeover
     {
         private readonly List<Canvas> canvases = new List<Canvas>();
+
+        /// <summary>
+        /// 每个 Canvas 在接管**之前**的 enabled 状态。
+        ///
+        /// 为什么要存：扫描时会把「当前本来就关着」的 Canvas 也记进来（例如
+        /// SetArea 已经先调 ApplyPanels 把建筑面板关掉了）。还原时必须回到原样，
+        /// 而不是一律设 true —— 否则会把本该隐藏的面板一起打开。
+        /// </summary>
+        private readonly List<bool> canvasEnabledBefore = new List<bool>();
         private readonly List<AudioListener> listeners = new List<AudioListener>();
         private readonly List<Behaviour> behaviours = new List<Behaviour>();
 
@@ -28,18 +37,33 @@ namespace Yujian.Prototype
         /// <summary>
         /// 接管。**必须在自建 HUD 之前调用**——否则会把自己刚建的 Canvas 也关掉。
         /// </summary>
-        public void Suppress(Object context, bool log)
+        public void Suppress(Object context, bool log, Canvas exclude = null)
         {
+            // **包含失活对象**：SetArea 会先调 ApplyPanels 把建筑/商店面板关掉，
+            // 如果这里只找激活的 Canvas，那些面板就漏出接管范围，
+            // 之后任何逻辑把它们重新打开都会直接显示在海战里。
             Canvas[] allCanvases = Object.FindObjectsByType<Canvas>(
-                FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                FindObjectsInactive.Include, FindObjectsSortMode.None);
 
             for (int i = 0; i < allCanvases.Length; i++)
             {
-                // 只关 enabled，不 SetActive(false)：UI 脚本继续跑，避免空引用刷屏
-                if (allCanvases[i].enabled)
+                Canvas canvas = allCanvases[i];
+
+                // 战斗自己的 HUD 必须豁免：它是「开船阶段要用的 UI」
+                // （准星、耐力条、伤害跳字、操作提示全在里面）。
+                // 不排除的话，第二次进战斗时它会被当成岛屿 UI 压掉。
+                if (canvas == exclude)
                 {
-                    allCanvases[i].enabled = false;
-                    canvases.Add(allCanvases[i]);
+                    continue;
+                }
+
+                // 只关 enabled，不 SetActive(false)：UI 脚本继续跑，避免空引用刷屏
+                canvases.Add(canvas);
+                canvasEnabledBefore.Add(canvas.enabled);
+
+                if (canvas.enabled)
+                {
+                    canvas.enabled = false;
                 }
             }
 
@@ -84,14 +108,41 @@ namespace Yujian.Prototype
         }
 
         /// <summary>还原所有被关掉的组件。已销毁的（场景卸载中）自动跳过。</summary>
+        /// <summary>
+        /// 战斗期间每帧调用：把被压制的 Canvas 重新关掉。
+        ///
+        /// <see cref="Suppress"/> 是一次性的。如果某个 UI 有自己的 Update，
+        /// 跟着区域状态把 Canvas.enabled 又设回 true，界面就会漏出来——
+        /// 表现为「进了海战，岛屿面板还在」。
+        ///
+        /// 只遍历已记录的列表（通常个位数），不重新扫描场景，开销可以忽略。
+        /// </summary>
+        public void EnforceSuppressed()
+        {
+            for (int i = 0; i < canvases.Count; i++)
+            {
+                Canvas canvas = canvases[i];
+
+                if (canvas != null && canvas.enabled)
+                {
+                    canvas.enabled = false;
+                }
+            }
+        }
+
         public void Restore()
         {
             for (int i = 0; i < canvases.Count; i++)
             {
-                if (canvases[i] != null)
+                if (canvases[i] == null)
                 {
-                    canvases[i].enabled = true;
+                    continue;
                 }
+
+                // 回到接管**之前**的状态，而不是一律打开：
+                // 接管时本来就关着的面板（比如建筑区的手册）不该被顺手拉起来。
+                bool wasEnabled = i < canvasEnabledBefore.Count && canvasEnabledBefore[i];
+                canvases[i].enabled = wasEnabled;
             }
 
             for (int i = 0; i < listeners.Count; i++)
@@ -111,6 +162,7 @@ namespace Yujian.Prototype
             }
 
             canvases.Clear();
+            canvasEnabledBefore.Clear();
             listeners.Clear();
             behaviours.Clear();
         }
