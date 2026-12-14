@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>漂流瓶介绍 · 11 + 22 双图预览</title>
+<title>漂流瓶介绍 · 鼓浪屿相框预览</title>
 <style>
   html, body { margin: 0; height: 100%; }
   body {
@@ -23,12 +23,22 @@
     display: flex; align-items: center;
     font-size: 28px; color: #ffdb8c;
   }
-  .img {
-    position: absolute; top: 96px; width: 240px; height: 135px;
-    object-fit: contain;
+  .slot { position: absolute; top: 87px; width: 190px; height: 133px; }
+  .slot1 { left: 45px; }
+  .slot2 { left: 225px; }
+  .slot3 { left: 405px; }
+  .frame {
+    position: absolute; inset: 0;
+    background: #eddec1;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 6px 8px 0 rgba(0,0,0,0.35);
   }
-  .img1 { left: 68px; }
-  .img2 { left: 332px; }
+  .frame img {
+    width: 172px; height: 115px;
+    object-fit: contain;
+    box-shadow: 0 0 0 2.5px #33616f;
+  }
   .body {
     position: absolute; left: 32px; right: 32px; top: 300px; bottom: 90px;
     font-size: 19px; line-height: 1.62; color: #dbe0eb; white-space: pre-wrap;
@@ -47,20 +57,24 @@
 <body>
   <div class="stage">
     <div class="panel">
-      <div class="title">海图与来信</div>
-      <img class="img img1" src="../Assets/Pictures/11.png" alt="11.png">
-      <img class="img img2" src="../Assets/Pictures/22.png" alt="22.png">
-      <div class="body">瓶子里有两张东西：一张画着岛屿轮廓的海图，和一封写到一半的信。
-信上说，北边那片暗礁下面还有东西。
+      <div class="title">三张残页</div>
 
-<span class="reward">演示：两张图并排（原型）</span></div>
+      <div class="slot slot1"><div class="frame"><img src="../Assets/Pictures/1.png" alt="1"></div></div>
+      <div class="slot slot2"><div class="frame"><img src="../Assets/Pictures/2.png" alt="2"></div></div>
+      <div class="slot slot3"><div class="frame"><img src="../Assets/Pictures/3.png" alt="3"></div></div>
+
+      <div class="body">瓶子里塞着三张残页：一张画着岛屿轮廓，一张是写到一半的信，还有一张只剩几行账目。
+拼起来像是有人在这里住过。
+
+<span class="reward">相框：暖沙底 + 海蓝细线 + 右下投影</span></div>
       <div class="button">确认</div>
     </div>
   </div>
 
   <div class="note">
-    <b>尺寸与代码一致</b>：面板 640×480，图槽 240×135，左右各偏 124px，距顶 96px；标题 28px，正文 19px，按钮 200×52。
-    <br><b>11.png</b> 是 633×548（约 4:3.5），按 keep-aspect 放进 16:9 槽 → 左右留边；<b>22.png</b> 正好 16:9，铺满。
+    <b>取色</b>：暖沙 <code>#EDDEC1</code>（老别墅外墙）/ 海蓝 <code>#33616F</code>（鼓浪屿的海）。
+    <br><b>可调</b>：Frame Enabled、Frame Color、Frame Accent Color、Frame Padding（默认 9px）、Frame Accent Padding（默认 2.5px）。
+    <br>悬停时图片会从卡纸里轻轻顶出来，框保持不动。
   </div>
 </body>
 </html>

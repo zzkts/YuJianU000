@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using Yujian.Mining;
 
@@ -25,6 +26,11 @@ namespace Yujian.Prototype
         [Tooltip("最大生命值。一轮拉锯 ≈ 钩中 80 + 转动伤害（每圈 50）+ 暴击 160 ≈ 300，" +
                  "1000 血约 3 轮。暴击跟着钩爪伤害走，不在这里调")]
         [SerializeField] private float maxHealth = 1000f;
+
+        [Header("死亡表现")]
+        [Tooltip("死亡后模型保留多久再隐藏（**真实时间**，不受子弹时间影响）。" +
+                 "0 = 立刻消失。留一段时间，击杀镜头才有一个主体可看")]
+        [SerializeField, Min(0f)] private float hideDelaySeconds = 0.6f;
 
         [Header("耐力（钩爪拉锯时的攻击槽）")]
         [Tooltip("耐力上限。涨满 = 吃一记重击；掉光 = 钩爪脱开。\n\n" +
@@ -101,6 +107,9 @@ namespace Yujian.Prototype
 
         /// <summary>最大生命值。外部读取用（调试 / 显示）；伤害一律是绝对值，不再按它算比例。</summary>
         public float MaxHealth => maxHealth;
+
+        /// <summary>当前血量。重击前要用它判断「这一下会不会打死」。</summary>
+        public float CurrentHealth => currentHealth;
 
         /// <summary>
         /// 水平半径，供船体碰撞用。
@@ -367,14 +376,35 @@ namespace Yujian.Prototype
             // 这里只抛事件，谁负责拾取散落由订阅方决定。
             Died?.Invoke(transform.position);
 
-            if (meshRenderer != null)
-            {
-                meshRenderer.enabled = false;
-            }
-
+            // 碰撞立刻关：死了就不能再被钩到
             if (hitCollider != null)
             {
                 hitCollider.enabled = false;
+            }
+
+            if (meshRenderer != null)
+            {
+                if (hideDelaySeconds <= 0.01f)
+                {
+                    meshRenderer.enabled = false;
+                }
+                else
+                {
+                    // 留一段可见时间给击杀镜头。用 RealTime：慢放是 0.18 倍，
+                    // 用缩放时间会拖成三四秒，敌人会一直杵在画面里。
+                    StartCoroutine(HideAfterDelay());
+                }
+            }
+        }
+
+        private IEnumerator HideAfterDelay()
+        {
+            yield return new WaitForSecondsRealtime(hideDelaySeconds);
+
+            // 期间可能已经复活了：只隐藏仍然是死的这一只
+            if (dead && meshRenderer != null)
+            {
+                meshRenderer.enabled = false;
             }
         }
 

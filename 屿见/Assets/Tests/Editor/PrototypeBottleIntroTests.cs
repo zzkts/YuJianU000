@@ -233,6 +233,7 @@ namespace Yujian.Tests
         [Test]
         public void ZoomTargetSize_IsConfigurable_AndHasFloor()
         {
+            intro.ZoomMode = BottleZoomMode.FixedSize;
             intro.ZoomTargetSize = new Vector2(900f, 600f);
             Assert.AreEqual(900f, intro.ZoomTargetSize.x, 0.0001f, "应能设置统一放大尺寸");
             Assert.AreEqual(600f, intro.ZoomTargetSize.y, 0.0001f);
@@ -253,6 +254,7 @@ namespace Yujian.Tests
 
             intro.Show(data);
 
+            intro.ZoomMode = BottleZoomMode.FixedSize;
             intro.ZoomTargetSize = new Vector2(500f, 300f);
 
             // 两张图原本一样大，放大后也应该是同一个尺寸
@@ -265,6 +267,141 @@ namespace Yujian.Tests
 
             Assert.AreEqual(500f, first.x, 0.01f, "统一尺寸应来自脚本设置");
             Assert.AreEqual(first, second, "两张图放大后尺寸必须一致");
+        }
+
+        [Test]
+        public void ZoomImage_PanelPercent_FollowsPanelSize()
+        {
+            BottleContentData data = ScriptableObject.CreateInstance<BottleContentData>();
+            data.Initialize(BottleKind.Normal, null, "标题", "正文");
+
+            Texture2D texture = new Texture2D(4, 4);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f));
+            data.SetImages(new[] { sprite });
+
+            intro.Show(data);
+
+            intro.ZoomMode = BottleZoomMode.PanelPercent;
+            intro.ZoomPanelPercent = 0.5f;
+
+            Assert.IsTrue(intro.ZoomImage(0));
+
+            // 面板 640×480 → 50% = 320×240
+            Vector2 size = GetImage("Image1").rectTransform.sizeDelta;
+
+            Assert.AreEqual(320f, size.x, 1f, "应按面板百分比算");
+            Assert.AreEqual(240f, size.y, 1f);
+        }
+
+        [Test]
+        public void Zoom_ShowsGradientBackdrop_AndHidesItOnUnzoom()
+        {
+            BottleContentData data = ScriptableObject.CreateInstance<BottleContentData>();
+            data.Initialize(BottleKind.Normal, null, "标题", "正文");
+
+            Texture2D texture = new Texture2D(4, 4);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f));
+            data.SetImages(new[] { sprite });
+
+            intro.Show(data);
+
+            Transform backdrop = FindDeep("ZoomBackdrop");
+
+            Assert.IsNotNull(backdrop, "放大时应生成遮罩");
+            Assert.IsFalse(backdrop.gameObject.activeSelf, "未放大时遮罩应关着");
+
+            Assert.IsTrue(intro.ZoomImage(0));
+            Assert.IsTrue(backdrop.gameObject.activeSelf, "放大后遮罩应显示");
+
+            intro.Unzoom();
+            Assert.IsFalse(backdrop.gameObject.activeSelf, "复原后遮罩应收起");
+        }
+
+        private Transform FindDeep(string name)
+        {
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i].name == name)
+                {
+                    return all[i];
+                }
+            }
+
+            return null;
+        }
+
+        [Test]
+        public void ComputeFittedSize_KeepsAspect_AndFillsWhenStretched()
+        {
+            // 16:9 的框 + 1:1 的图 → 以高度为准，得到 180×180
+            Vector2 square = PrototypeBottleIntroUI.ComputeFittedSize(
+                new Vector2(320f, 180f), new Vector2(100f, 100f), true);
+
+            Assert.AreEqual(180f, square.x, 0.01f, "左右会留白，实际宽度等于高度");
+            Assert.AreEqual(180f, square.y, 0.01f);
+
+            // 16:9 的框 + 2:1 的图 → 以宽度为准，高度变矮
+            Vector2 wide = PrototypeBottleIntroUI.ComputeFittedSize(
+                new Vector2(320f, 180f), new Vector2(200f, 100f), true);
+
+            Assert.AreEqual(320f, wide.x, 0.01f);
+            Assert.AreEqual(160f, wide.y, 0.01f, "上下会留白");
+
+            // 关掉 preserveAspect → 直接拉伸铺满整块框
+            Vector2 stretched = PrototypeBottleIntroUI.ComputeFittedSize(
+                new Vector2(320f, 180f), new Vector2(100f, 100f), false);
+
+            Assert.AreEqual(320f, stretched.x, 0.01f);
+            Assert.AreEqual(180f, stretched.y, 0.01f);
+        }
+
+        [Test]
+        public void Show_CreatesShadowForEachImageSlot()
+        {
+            BottleContentData data = ScriptableObject.CreateInstance<BottleContentData>();
+            data.Initialize(BottleKind.Normal, null, "标题", "正文");
+
+            Texture2D texture = new Texture2D(4, 4);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f));
+            data.SetImages(new[] { sprite, sprite, sprite });
+
+            intro.Show(data);
+
+            for (int i = 1; i <= 3; i++)
+            {
+                Transform shadow = FindDeep($"Shadow{i}");
+                Assert.IsNotNull(shadow, $"应生成 Shadow{i}");
+                Assert.IsFalse(shadow.GetComponent<Image>().enabled, "阴影初始应是隐藏的");
+            }
+        }
+
+        [Test]
+        public void Show_CreatesFrameForEachImage_AndHidesOnZoom()
+        {
+            BottleContentData data = ScriptableObject.CreateInstance<BottleContentData>();
+            data.Initialize(BottleKind.Normal, null, "标题", "正文");
+
+            Texture2D texture = new Texture2D(4, 4);
+            Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f));
+            data.SetImages(new[] { sprite, sprite });
+
+            intro.Show(data);
+
+            Image frame1 = FindDeep("Frame1")?.GetComponent<Image>();
+            Image frame3 = FindDeep("Frame3")?.GetComponent<Image>();
+
+            Assert.IsNotNull(frame1, "应生成 Frame1");
+            Assert.IsTrue(frame1.enabled, "有图的槽应该套框");
+            Assert.IsNotNull(frame3);
+            Assert.IsFalse(frame3.enabled, "没图的槽不该显示框");
+
+            Assert.IsTrue(intro.ZoomImage(0));
+            Assert.IsFalse(frame1.enabled, "放大中的那张不套框");
+
+            intro.Unzoom();
+            Assert.IsTrue(frame1.enabled, "复原后框应回来");
         }
 
         [Test]

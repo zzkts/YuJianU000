@@ -131,11 +131,29 @@ namespace Yujian.Prototype
 
         private Transform boat;
         private Camera boatCamera;
+
+        /// <summary>战斗用的那台相机（运行时创建，depth 100）。特效要推近的必须是它。</summary>
+        public Camera BoatCamera => boatCamera;
         private PrototypeBoatMotor motor;
         private PrototypeBoatGrapple grapple;
         private PrototypeBoatNet net;
         private PrototypeBoatLoot loot;
         private PrototypeBoatHud hud;
+        private ParticleSystem killBurst;
+        private PrototypeGrappleFinisher finisher;
+
+        [Header("击杀强反馈")]
+        [Tooltip("勾上后，**任何击杀**都会播慢放处决镜头（原来只有槽满重击才播）。关掉就回到旧行为")]
+        [SerializeField] private bool killCamOnEveryKill = true;
+
+        [Header("击杀反馈")]
+        [Tooltip("敌人被打碎时喷出的碎屑数量。0 = 不喷")]
+        [SerializeField, Range(0, 120)] private int killParticleCount = 34;
+
+        [SerializeField, Min(0.01f)] private float killParticleLifetime = 0.6f;
+        [SerializeField, Min(0f)] private float killParticleSpeed = 4.2f;
+        [SerializeField, Min(0.01f)] private float killParticleSize = 0.18f;
+        [SerializeField] private Color killParticleColor = new Color(0.82f, 0.86f, 0.9f, 1f);
         private PrototypeBoatDeckGear deckGear;
 
         private readonly List<PrototypeBoatEnemy> enemies = new List<PrototypeBoatEnemy>();
@@ -629,6 +647,12 @@ namespace Yujian.Prototype
             boatCamera.farClipPlane = 600f;
             boatCamera.cullingMask = ~0;
 
+            // 浮动伤害数字要按这台相机算屏幕坐标：它没有 MainCamera 标签
+            if (hud != null)
+            {
+                hud.SetViewCamera(boatCamera);
+            }
+
             cameraObject.AddComponent<AudioListener>();
 
             // 这四个组件在编辑期就挂在物体上（RequireComponent 自动补齐），
@@ -832,7 +856,19 @@ namespace Yujian.Prototype
                 ? Mouse.current.delta.ReadValue()
                 : Vector2.zero;
 
-            motor.Tick(Time.deltaTime, out Vector3 velocity, out Vector3 inputVelocity, out float speed01);
+            // 子弹时间里把船的步长压下去。
+            // 为什么要「补差」而不是直接乘：Time.timeScale 本来就会让 Time.deltaTime 变小，
+            // 如果它已经生效，再乘一次就会慢过头。这里按「目标倍率 ÷ 当前 timeScale」补足差额，
+            // 无论 timeScale 起不起作用，船最终都落在同一个速度上。
+            float boatScale = 1f;
+
+            if (grapple != null && grapple.IsInBulletTime)
+            {
+                boatScale = Mathf.Clamp(grapple.BulletTimeMoveScale / Mathf.Max(0.01f, Time.timeScale), 0f, 1f);
+            }
+
+            motor.Tick(Time.deltaTime * boatScale, out Vector3 velocity, out Vector3 inputVelocity,
+                out float speed01);
             loot.CollectNearby(boat.position);
 
             // 甲板设备（摇杆 / 转杆）自己每帧读输入驱动，这里不再调 Tick。
@@ -890,11 +926,12 @@ namespace Yujian.Prototype
                 return;
             }
 
-            bool shouldLock = grapple.IsTensioning && grapple.Target != null;
+            Transform focus = grapple.LookFocus;
+            bool shouldLock = grapple.IsTensioning && focus != null;
 
             if (shouldLock)
             {
-                motor.LockLookOn(grapple.Target.transform);
+                motor.LockLookOn(focus);
             }
             else if (motor.IsLookLocked)
             {
@@ -911,6 +948,119 @@ namespace Yujian.Prototype
             {
                 loot.SpawnForEnemy(position);
             }
+
+            // 2026-12-10：以前打碎只有掉落、没有反馈，聚合体等于「凭空消失」
+            PlayKillFeedback(position);
+
+            PlayKillCam(position);
+        }
+
+        /// <summary>
+        /// 击杀强反馈：慢放 + 推近 + 粒子。
+        /// 原来这套只挂在槽满重击的 <c>Released</c> 上，普通打死永远看不到——这里补上「任何击杀都播」。
+        /// </summary>
+        private void PlayKillCam(Vector3 position)
+        {
+            if (!killCamOnEveryKill)
+            {
+                return;
+            }
+
+            if (finisher == null)
+            {
+                finisher = GetComponent<PrototypeGrappleFinisher>();
+            }
+
+            if (finisher == null || finisher.IsPlaying)
+            {
+                // 槽满重击已经自己触发过一次，这里不重复叠
+                return;
+            }
+
+            finisher.Trigger(position + Vector3.up * 0.4f, true);
+        }
+
+        /// <summary>击杀反馈：一次碎屑爆发 + HUD 提示。慢放走 <see cref="PlayKillCam"/>。</summary>
+        private void PlayKillFeedback(Vector3 position)
+        {
+            EnsureKillBurst();
+
+            if (killBurst != null && killParticleCount > 0)
+            {
+                ParticleSystem.EmitParams emit = new ParticleSystem.EmitParams
+                {
+                    position = position,
+                    applyShapeToPosition = false,
+                };
+
+                killBurst.Emit(emit, killParticleCount);
+            }
+
+            if (hud != null)
+            {
+                // 和伤害数字统一：都挂在世界坐标上，不在屏幕中央刷同一行
+                hud.ShowFloatingDamage(position + Vector3.up, "击碎！", true);
+            }
+        }
+
+        private void EnsureKillBurst()
+        {
+            if (killBurst != null)
+            {
+                return;
+            }
+
+            GameObject go = new GameObject("KillBurst");
+            go.transform.SetParent(transform, false);
+
+            // 先失活再挂组件：AddComponent<ParticleSystem> 会立刻自播放
+            go.SetActive(false);
+            killBurst = go.AddComponent<ParticleSystem>();
+
+            ParticleSystem.MainModule main = killBurst.main;
+            main.duration = 1f;
+            // 常驻循环播放（发射率为 0，不产生粒子）：这样每次击杀时 Emit 都能立刻模拟。
+            // 用 false 的话系统播完就停，之后再 Emit 的粒子不会动，表现为「看不到碎屑」。
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 0.7f;
+            main.startSpeed = killParticleSpeed;
+            main.startSize = killParticleSize;
+            main.startLifetime = killParticleLifetime;
+            main.startColor = killParticleColor;
+            main.maxParticles = 256;
+
+            ParticleSystem.EmissionModule emission = killBurst.emission;
+            emission.rateOverTime = 0f;
+
+            ParticleSystem.ShapeModule shape = killBurst.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.4f;
+
+            ParticleSystemRenderer particleRenderer = go.GetComponent<ParticleSystemRenderer>();
+
+            if (particleRenderer != null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+
+                if (shader == null)
+                {
+                    shader = Shader.Find("Sprites/Default");
+                }
+
+                if (shader != null)
+                {
+                    particleRenderer.material = new Material(shader) { color = killParticleColor };
+                }
+
+                particleRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            go.SetActive(true);
+
+            // 必须先 Play：没播放过的系统 Emit 出来的粒子不参与模拟，表现为「看不到碎屑」
+            killBurst.Play();
         }
 
         /// <summary>每收到一块可回收垃圾 +1。</summary>

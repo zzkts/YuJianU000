@@ -16,8 +16,8 @@ namespace Yujian.EditorTools
     /// </summary>
     public static class BottleIntroDemoMenu
     {
-        [MenuItem("屿见/原型/漂流瓶/⑫ 预览 11+22 双图", false, 572)]
-        public static void PreviewTwoPictures()
+        [MenuItem("屿见/原型/漂流瓶/⑫ 预览 1/2/3 三图", false, 572)]
+        public static void PreviewThreePictures()
         {
             // 只找现成的，不创建、不改场景。
             // 场景里有你自己排好的界面就直接用；没有才提示去建，避免脚本偷偷往场景塞东西。
@@ -38,7 +38,7 @@ namespace Yujian.EditorTools
 
             Object.DestroyImmediate(runner);
 
-            Debug.Log("[BottleDemo] 已在场景里显示 11 + 22 双图预览（编辑期可见，不用 Play）。\n" +
+            Debug.Log("[BottleDemo] 已在场景里显示 1 / 2 / 3 三图预览（编辑期可见，不用 Play）。\n" +
                       "· 图是运行时生成的，重开工程会丢，再点一次菜单即可；\n" +
                       "· 想删掉就删 BottleIntroCanvas。", intro);
         }

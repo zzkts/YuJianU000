@@ -154,22 +154,23 @@ namespace Yujian.Prototype
                 return;
             }
 
-            Sprite first = LoadSprite("Pictures/11");
-            Sprite second = LoadSprite("Pictures/22");
+            Sprite one = LoadSprite("Pictures/1");
+            Sprite two = LoadSprite("Pictures/2");
+            Sprite three = LoadSprite("Pictures/3");
 
-            if (first == null && second == null)
+            if (one == null && two == null && three == null)
             {
-                Debug.LogWarning("[BottleDev] Resources/Pictures 下没有 11 / 22，无法演示。", this);
+                Debug.LogWarning("[BottleDev] Resources/Pictures 下没有 1 / 2 / 3，无法演示。", this);
                 return;
             }
 
             BottleContentData demo = ScriptableObject.CreateInstance<BottleContentData>();
-            demo.Initialize(BottleKind.Special, first, "海图与来信",
-                "瓶子里有两张东西：一张画着岛屿轮廓的海图，和一封写到一半的信。\n信上说，北边那片暗礁下面还有东西。",
+            demo.Initialize(BottleKind.Special, one, "三张残页",
+                "瓶子里塞着三张残页：一张画着岛屿轮廓，一张是写到一半的信，还有一张只剩几行账目。\n拼起来像是有人在这里住过。",
                 new[] { "沉船", "家书" });
-            demo.SetImages(new[] { first, second });
+            demo.SetImages(new[] { one, two, three });
 
-            intro.Show(demo, BottleKind.Special, "演示：两张图并排（原型）");
+            intro.Show(demo, BottleKind.Special, "演示：三张图并排（原型）");
         }
 
         private static Sprite LoadSprite(string resourcePath)
@@ -197,13 +198,22 @@ namespace Yujian.Prototype
 
             int alive = system != null ? system.AliveCount : 0;
 
+            PrototypeBottleIntroUI intro = FindFirstObjectByType<PrototypeBottleIntroUI>(
+                FindObjectsInactive.Include);
+
+            string introLine = intro != null
+                ? $"<color=#{dim}>界面</color> {intro.name}　<color=#{dim}>放大</color> " +
+                  $"{intro.ZoomTargetSize.x:0}×{intro.ZoomTargetSize.y:0}\n"
+                : $"<color=#{dim}>界面：未找到</color>\n";
+
             bodyText.text =
                 $"<b>漂流瓶 · 开发者面板</b>\n\n" +
-                $"<color=#{dim}>屏幕上</color> <color=#{accent}>{alive}</color> <color=#{dim}>个</color>\n\n" +
+                $"<color=#{dim}>屏幕上</color> <color=#{accent}>{alive}</color> <color=#{dim}>个</color>\n" +
+                introLine + "\n" +
                 $"[<b>1</b>] 刷一个普通瓶\n" +
                 $"[<b>2</b>] 刷一个特殊瓶\n" +
                 $"[<b>3</b>] 清掉全部\n" +
-                $"[<b>4</b>] 看图片演示（Pictures 11 + 22）\n\n" +
+                $"[<b>4</b>] 看图片演示（Pictures 1 / 2 / 3）\n\n" +
                 $"<color=#{dim}>F1 关闭</color>";
         }
 

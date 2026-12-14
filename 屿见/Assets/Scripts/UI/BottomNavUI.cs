@@ -217,9 +217,19 @@ namespace Yujian.UI
         {
             if (areas == null)
             {
-                Debug.LogError($"[BottomNavUI] 点了「{area.ToChineseName()}」但 GameAreaController 没配，" +
-                               "区域不会切换。", this);
-                return;
+                // 兜底：少接一根线不该让整条导航失效（项目准则第 2 条）。
+                // 只在这里查一次，找到就顺手补订阅，OnEnable 时为空也不会漏。
+                areas = FindFirstObjectByType<GameAreaController>(FindObjectsInactive.Include);
+
+                if (areas == null)
+                {
+                    Debug.LogError($"[BottomNavUI] 点了「{area.ToChineseName()}」但在场景里找不到 " +
+                                   "GameAreaController，区域不会切换。请运行菜单「屿见/诊断/① 检查建筑系统入口」。", this);
+                    return;
+                }
+
+                areas.OnAreaChanged += HandleAreaChanged;
+                Debug.LogWarning("[BottomNavUI] GameAreaController 在 OnEnable 时为空，已在点击时兜底接上。", this);
             }
 
             if (areas.CurrentArea == area)
@@ -242,6 +252,13 @@ namespace Yujian.UI
             }
 
             areas.SetArea(area);
+
+            if (logNavFlow)
+            {
+                // 点击结果要留痕：卡住时这一行能直接告诉我们是「没切」还是「切了但界面没出来」
+                Debug.Log($"[BottomNavUI] 「{area.ToChineseName()}」点击后：CurrentArea=" +
+                          $"{(areas != null ? areas.CurrentArea.ToChineseName() : "缺失")}");
+            }
         }
 
         private void HandleAreaChanged(GameArea area)

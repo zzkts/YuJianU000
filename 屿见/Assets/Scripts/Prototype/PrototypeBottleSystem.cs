@@ -70,6 +70,10 @@ namespace Yujian.Prototype
         [Tooltip("介绍界面的版式（面板尺寸 / 配图大小 / 字号 / 颜色）。留空用内置默认值")]
         [SerializeField] private BottleIntroLayout introLayout;
 
+        [Tooltip("指定用哪个介绍界面。留空则自动找场景里的第一个。\n" +
+                 "场景里有多个实例时，务必把你要改的那个拖进来，否则改的可能是没在用的那个")]
+        [SerializeField] private PrototypeBottleIntroUI introOverride;
+
         [Header("依赖（留空自动查找）")]
         [SerializeField] private GameAreaController areas;
         [SerializeField] private LevelManager levels;
@@ -190,27 +194,7 @@ namespace Yujian.Prototype
             ResolveDependencies();
             RefreshSpace();
 
-            // 介绍界面：**优先用场景里摆好的模板**（菜单「⑩ 生成可编辑的介绍界面」），
-            // 那样策划能直接在 Scene 视图里拖控件；场景里没有才在自身上补一个运行时自建的。
-            intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
-
-            if (intro == null)
-            {
-                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
-            }
-
-            if (GetComponent<PrototypeBottleDevPanel>() == null)
-            {
-                gameObject.AddComponent<PrototypeBottleDevPanel>();
-            }
-
-            if (intro != null)
-            {
-                intro.ApplyLayout(introLayout);
-
-                // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
-                intro.HideImmediate();
-            }
+            ResolveIntro();
 
             // 静态账本可能在上一次运行里留了东西（关闭域重载时尤其明显），先清再灌。
             PrototypeBottleUnlock.ResetAll();
@@ -448,7 +432,65 @@ namespace Yujian.Prototype
             }
         }
 
-        /// <summary>清掉屏幕上所有瓶子（开发者面板「3」用）。</summary>
+        /// <summary>
+        /// 解析介绍界面：显式槽位 → 场景里第一个 → 自建。
+        /// 抽成一个方法是因为 Awake / ContextMenu / 重进区域三处都要做同一件事，
+        /// 之前复制了三份，改一处漏两处。
+        /// </summary>
+        private void ResolveIntro()
+        {
+            intro = introOverride;
+
+            if (intro == null)
+            {
+                intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
+            }
+
+            if (intro == null)
+            {
+                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
+            }
+
+            if (GetComponent<PrototypeBottleDevPanel>() == null)
+            {
+                gameObject.AddComponent<PrototypeBottleDevPanel>();
+            }
+
+            if (intro == null)
+            {
+                return;
+            }
+
+            intro.ApplyLayout(introLayout);
+
+            // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
+            intro.HideImmediate();
+
+            // 把「到底用了哪一个」打进 Console：多实例时这是唯一能立刻分辨的办法
+            Debug.Log($"[Bottle] 使用介绍界面：{GetHierarchyPath(intro.transform)}" +
+                      $"（放大 {intro.ZoomTargetSize.x:0}×{intro.ZoomTargetSize.y:0}，模板模式 {intro.UsesTemplate}）", intro);
+        }
+
+        private static string GetHierarchyPath(Transform target)
+        {
+            if (target == null)
+            {
+                return "(null)";
+            }
+
+            string path = target.name;
+            Transform parent = target.parent;
+
+            while (parent != null)
+            {
+                path = parent.name + "/" + path;
+                parent = parent.parent;
+            }
+
+            return path;
+        }
+
+        /// <summary>弹开瓶介绍。内容库里没有对应项时退回内置文案。</summary>
         public void ClearAll(string reason)
         {
             for (int i = bottles.Count - 1; i >= 0; i--)
@@ -966,27 +1008,7 @@ namespace Yujian.Prototype
             ResolveDependencies();
             RefreshSpace();
 
-            // 介绍界面：**优先用场景里摆好的模板**（菜单「⑩ 生成可编辑的介绍界面」），
-            // 那样策划能直接在 Scene 视图里拖控件；场景里没有才在自身上补一个运行时自建的。
-            intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
-
-            if (intro == null)
-            {
-                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
-            }
-
-            if (GetComponent<PrototypeBottleDevPanel>() == null)
-            {
-                gameObject.AddComponent<PrototypeBottleDevPanel>();
-            }
-
-            if (intro != null)
-            {
-                intro.ApplyLayout(introLayout);
-
-                // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
-                intro.HideImmediate();
-            }
+            ResolveIntro();
             TrySpawn("手动测试");
         }
 
@@ -996,27 +1018,7 @@ namespace Yujian.Prototype
             ResolveDependencies();
             RefreshSpace();
 
-            // 介绍界面：**优先用场景里摆好的模板**（菜单「⑩ 生成可编辑的介绍界面」），
-            // 那样策划能直接在 Scene 视图里拖控件；场景里没有才在自身上补一个运行时自建的。
-            intro = FindFirstObjectByType<PrototypeBottleIntroUI>(FindObjectsInactive.Include);
-
-            if (intro == null)
-            {
-                intro = gameObject.AddComponent<PrototypeBottleIntroUI>();
-            }
-
-            if (GetComponent<PrototypeBottleDevPanel>() == null)
-            {
-                gameObject.AddComponent<PrototypeBottleDevPanel>();
-            }
-
-            if (intro != null)
-            {
-                intro.ApplyLayout(introLayout);
-
-                // 模板在场景里是可见的（方便编辑），运行时先关掉，等开瓶再弹
-                intro.HideImmediate();
-            }
+            ResolveIntro();
             TrySpawn("手动测试（普通瓶）", BottleKind.Normal);
         }
 

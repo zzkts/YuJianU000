@@ -1,0 +1,28 @@
+# converted from ASCII FBX by fbx2obj.py
+newmtl pet_blue
+Kd 0.7490 0.8900 0.9370
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl cap_indigo
+Kd 0.1800 0.2900 0.4200
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl label_orange
+Kd 0.9100 0.5250 0.2350
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl label_cream
+Kd 0.9610 0.9220 0.8670
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1

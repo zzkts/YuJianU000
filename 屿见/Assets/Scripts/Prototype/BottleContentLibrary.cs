@@ -61,7 +61,15 @@ namespace Yujian.Prototype
 
             if (avoidRepeat && matches.Count > 1)
             {
+                List<BottleContentData> all = new List<BottleContentData>(matches);
                 matches.RemoveAll(entry => entry.name == lastPickedName);
+
+                // 全被剔掉（这类内容只有一条、或上一条刚好是它）→ 退回全集，
+                // 否则下面 Random.Range(0,0) 之后取 [0] 会抛越界
+                if (matches.Count == 0)
+                {
+                    matches = all;
+                }
             }
 
             BottleContentData picked = matches[Random.Range(0, matches.Count)];

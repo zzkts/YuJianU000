@@ -1,0 +1,48 @@
+{
+  "spec": {
+    "profile": "click",
+    "sampleRate": 44100,
+    "channels": 1,
+    "bits": 16,
+    "durationSeconds": 0.075,
+    "seed": 20261209,
+    "tickSeed": 7717,
+    "timbre": "noise tick + short resonance",
+    "normalize": {
+      "mode": "peak",
+      "targetDbfs": -3.0
+    }
+  },
+  "variants": [
+    {
+      "file": "sfx_ui_click_a.wav",
+      "note": "A5",
+      "freqHz": 880.0,
+      "label": "低（主音）",
+      "durationSeconds": 0.075,
+      "rmsDbfs60ms": -19.9,
+      "peakDbfs": -3.0,
+      "normalizeGainDb": 0.42
+    },
+    {
+      "file": "sfx_ui_click_b.wav",
+      "note": "C#6",
+      "freqHz": 1108.731,
+      "label": "中（大三度）",
+      "durationSeconds": 0.075,
+      "rmsDbfs60ms": -20.01,
+      "peakDbfs": -3.0,
+      "normalizeGainDb": 0.22
+    },
+    {
+      "file": "sfx_ui_click_c.wav",
+      "note": "E6",
+      "freqHz": 1318.51,
+      "label": "高（纯五度）",
+      "durationSeconds": 0.075,
+      "rmsDbfs60ms": -19.93,
+      "peakDbfs": -3.0,
+      "normalizeGainDb": 0.37
+    }
+  ]
+}

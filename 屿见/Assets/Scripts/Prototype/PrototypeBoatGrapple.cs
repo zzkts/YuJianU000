@@ -37,6 +37,12 @@ namespace Yujian.Prototype
             Flying = 2,
             Retracting = 3,
             Reeling = 4,
+
+            /// <summary>命中后挂太久：钩爪自行脱落，自由落体到水面，再走收回。</summary>
+            Falling = 5,
+
+            /// <summary>槽满重击的子弹时间：伤害已结算，钩爪仍咬在目标上，等慢放结束再收绳。</summary>
+            BulletTime = 6,
         }
 
         [Header("钩爪")]
@@ -108,6 +114,9 @@ namespace Yujian.Prototype
         private LineRenderer preview;
 
         private State state = State.Idle;
+
+        // 脱落后的下落速度
+        private Vector3 fallVelocity;
         private PrototypeBoatEnemy target;
         private float successFovKick;
 
@@ -132,6 +141,18 @@ namespace Yujian.Prototype
         }
 
         private readonly List<ExtraHook> extras = new List<ExtraHook>();
+
+        [Header("重击演出")]
+        [Tooltip("槽满后子弹时间持续多久（真实时间，不受 timeScale 影响）。应与强反馈组件的 Duration 对齐")]
+        [SerializeField, Min(0.1f)] private float bulletTimeSeconds = 1f;
+
+        [Tooltip("子弹时间里船的移动速度倍率。0.2 = 只剩两成速度")]
+        [SerializeField, Range(0.05f, 1f)] private float bulletTimeMoveScale = 0.2f;
+
+        /// <summary>本轮是否打出过重击。收绳结束时的提示语要用「命中」而不是「收回」。</summary>
+        private bool smashedThisAttack;
+
+        private float bulletTimeRemaining;
 
         /// <summary>音效播放器（同物体）。缺了不影响玩法，只是没声音。</summary>
         private PrototypeBoatAudio audio;
@@ -169,11 +190,45 @@ namespace Yujian.Prototype
         /// <summary>成功打出重击时触发，参数是伤害值。</summary>
         public event Action<float> OnSmash;
 
+        /// <summary>
+        /// **攻击槽累满、打出重击**的那一刻。参数是钩爪咬住的位置（世界坐标）。
+        ///
+        /// 2026-12-10 修正：原来挂在「攻击结束」上，结果正常收绳也会触发。
+        /// 现在只认「槽满重击」——这是唯一值得放慢动作的瞬间。
+        /// 多钩时副目标的槽满（SmashTarget）不触发，避免同一帧连播多次。
+        /// 第二个参数 = **这一下是否把目标打死**，用来区分普通反馈与击杀反馈。
+        /// </summary>
+        public event Action<Vector3, bool> Released;
+
         /// <summary>钩爪是否处于「咬住敌人」的拉锯状态。移动速度会因此打折。</summary>
-        public bool IsTensioning => state == State.Tension || HasEngagedExtras();
+        /// <summary>
+        /// 是否处于「钩爪还咬着」的状态。子弹时间也算——否则 <see cref="PrototypeBoatCombat"/>
+        /// 会在那一秒里每帧把视角锁解开，镜头就会飘回去。
+        /// </summary>
+        public bool IsTensioning => state == State.Tension || state == State.BulletTime || HasEngagedExtras();
+
+        /// <summary>镜头该看哪：优先看钩头（子弹时间要「聚焦鱼钩」），没有就退回目标本体。</summary>
+        public Transform LookFocus
+        {
+            get
+            {
+                if (hookHead != null && hookHead.activeSelf)
+                {
+                    return hookHead.transform;
+                }
+
+                return target != null ? target.transform : null;
+            }
+        }
 
         /// <summary>攻击槽耗尽后的收绳状态。</summary>
         public bool IsReeling => state == State.Reeling;
+
+        /// <summary>是否处于槽满重击的子弹时间。</summary>
+        public bool IsInBulletTime => state == State.BulletTime;
+
+        /// <summary>子弹时间里船的移动速度倍率。</summary>
+        public float BulletTimeMoveScale => bulletTimeMoveScale;
 
         /// <summary>钩爪当前锁定的目标，没有则为空。操控层靠它做视角锁定。</summary>
         public PrototypeBoatEnemy Target => NearestEngagedTarget();
@@ -322,6 +377,8 @@ namespace Yujian.Prototype
 
         private void TryFire()
         {
+            smashedThisAttack = false;
+
             if (viewCamera == null)
             {
                 return;
@@ -524,6 +581,7 @@ namespace Yujian.Prototype
             DrawRope();
         }
 
+
         private void BeginRetract(string reason)
         {
             state = State.Retracting;
@@ -547,11 +605,71 @@ namespace Yujian.Prototype
 
             if (toMuzzle.magnitude <= step)
             {
-                Finish(false, "钩爪已收回（左键重新抛）");
+                Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
                 return;
             }
 
             hookHead.transform.position = position + toMuzzle.normalized * step;
+            DrawRope();
+        }
+
+        /// <summary>
+        /// 咬住太久没有收回来：钩爪从命中点自行脱开，按重力掉向水面。
+        /// 落到水面后再交给 <see cref="BeginRetract"/> 走原来的收回流程。
+        /// </summary>
+        private void BeginDetach(string reason)
+        {
+            target = null;
+            state = State.Falling;
+            fallVelocity = Vector3.zero;
+
+            hud.SetPrompt(reason + " —— 钩爪脱开了，正掉向水面");
+            hud.SetState("脱落");
+
+            if (rope != null)
+            {
+                rope.enabled = true;
+            }
+        }
+
+        private void AdvanceFalling(float deltaTime)
+        {
+            if (hookHead == null)
+            {
+                Finish(false, "钩爪丢失");
+                return;
+            }
+
+            fallVelocity += Vector3.down * (gravity * deltaTime);
+
+            Vector3 position = hookHead.transform.position;
+            Vector3 next = position + fallVelocity * deltaTime;
+
+            // 先看水面：钩爪掉进水里就停在水面，不再往下钻海床
+            if (next.y <= waterLevel)
+            {
+                next.y = waterLevel;
+                hookHead.transform.position = next;
+                DrawRope();
+                BeginRetract("钩爪落水了");
+                return;
+            }
+
+            // 再看有没有实体：只认地面层，避免被正下方的敌人接住（那就变成"钩爪落地"了）
+            int groundMask = PrototypeBoatLayers.Ground;
+            float travel = Mathf.Max(0.01f, Vector3.Distance(position, next));
+
+            if (groundMask != 0 &&
+                Physics.Raycast(position, Vector3.down, out RaycastHit ground, travel,
+                    groundMask, QueryTriggerInteraction.Ignore))
+            {
+                hookHead.transform.position = ground.point;
+                DrawRope();
+                BeginRetract("钩爪落地了");
+                return;
+            }
+
+            hookHead.transform.position = next;
             DrawRope();
         }
 
@@ -574,11 +692,36 @@ namespace Yujian.Prototype
             pendingDegrees = 0f;
             revolutionAccumulator = 0f;
 
-            target.TakeDamage(RollHookDamage());
+            float hookDamage = RollHookDamage();
+            target.TakeDamage(hookDamage);
+
+            if (hud != null)
+            {
+                hud.ShowFloatingDamage(attachPoint, hookDamage.ToString("0"));
+            }
 
             PlayHookHit();
             hud.SetPrompt("钩住了！逆时针拖动鼠标转摇杆");
             hud.SetState("拉锯中");
+        }
+
+        /// <summary>
+        /// 浮动伤害数字的锚点：优先用钩爪咬住的那个点；万一还没记下来就退回目标/枪口。
+        /// 玩家要求「数字显示在钩住的地方」，所以这里不能用屏幕固定位置。
+        /// </summary>
+        private Vector3 FloatingAnchor()
+        {
+            if (attachPoint != Vector3.zero)
+            {
+                return attachPoint;
+            }
+
+            if (target != null)
+            {
+                return target.transform.position;
+            }
+
+            return Muzzle();
         }
 
         private Vector3 Muzzle()
@@ -611,6 +754,7 @@ namespace Yujian.Prototype
             target = null;
             state = State.Idle;
             pendingDegrees = 0f;
+            smashedThisAttack = false;
             revolutionAccumulator = 0f;
             previousMouseDelta = Vector2.zero;
             crankAngleDegrees = 0f;
@@ -645,8 +789,21 @@ namespace Yujian.Prototype
         /// </summary>
         /// <param name="mouseDelta">本帧鼠标位移向量（像素，右为 +x、上为 +y）。</param>
         /// <param name="deltaTime">本帧时长，用于把转角换成角速度。</param>
+        /// <summary>
+        /// 外部（收尾特效）期间为 true：忽略鼠标转向。
+        /// 转摇杆是按鼠标位移累积的，和 deltaTime 无关，所以慢动作压不住它——
+        /// 想不晕只能直接不吃输入。这是给「攻击结束后的那 1 秒」用的。
+        /// </summary>
+        public static bool SuppressMouseTurn { get; set; }
+
         public void ApplyMouseTurn(Vector2 mouseDelta, float deltaTime)
         {
+            if (SuppressMouseTurn)
+            {
+                previousMouseDelta = mouseDelta;
+                return;
+            }
+
             if (state != State.Tension && state != State.Reeling && !HasEngagedExtras())
             {
                 // 不在拉锯/收绳：清掉方向基准，下次进拉锯从新方向重新起算
@@ -717,6 +874,15 @@ namespace Yujian.Prototype
         }
 
         /// <summary>逆时针：积槽 + 累计转圈伤害。</summary>
+        /// <summary>
+        /// 攻击槽是否已满。带 0.5% 容差：HUD 画到满格时数值常常还差一点点，
+        /// 而耐力又在按秒衰减——玩家看着「满了」却打不出来，只能再补一下。
+        /// </summary>
+        public static bool IsGaugeFull(PrototypeBoatEnemy enemy)
+        {
+            return enemy != null && (enemy.IsStaminaFull || enemy.Stamina01 >= 0.995f);
+        }
+
         private void OnCounterClockwise(float degrees)
         {
             pendingDegrees += degrees;
@@ -763,7 +929,7 @@ namespace Yujian.Prototype
                 hud.SetGauge(Gauge01, new Color(0.4f, 1f, 0.55f));
             }
 
-            if (target != null && target.IsStaminaFull)
+            if (IsGaugeFull(target))
             {
                 Smash();
             }
@@ -778,7 +944,7 @@ namespace Yujian.Prototype
                     continue;
                 }
 
-                if (extraTarget.IsStaminaFull)
+                if (IsGaugeFull(extraTarget))
                 {
                     SmashTarget(extraTarget);
                     extraTarget.BeginStamina();
@@ -827,7 +993,7 @@ namespace Yujian.Prototype
 
             if (target == null || target.Stamina01 <= 0f)
             {
-                BeginReel("攻击槽耗尽 —— 钩爪脱开了，逆时针把钩爪收回来");
+                BeginReel();
             }
         }
 
@@ -866,11 +1032,13 @@ namespace Yujian.Prototype
 
             if (hud != null && engaged.Count > 0)
             {
-                hud.FlashDamage(engaged.Count > 1 ? $"{damage:0} 伤害 ×{engaged.Count}" : $"{damage:0} 伤害");
+                // 2026-12-12：伤害数字锚在钩爪咬住的位置，不再走屏幕中央
+                string text = engaged.Count > 1 ? $"{damage:0} ×{engaged.Count}" : $"{damage:0}";
+                hud.ShowFloatingDamage(FloatingAnchor(), text);
             }
         }
         /// <summary>槽耗尽：钩爪脱开，留在原地，等玩家摇回来。不瞬移回手。</summary>
-        private void BeginReel(string message)
+        private void BeginReel()
         {
             // 钩头必须留在原地可见——「脱开了但还挂在那儿」是玩家能直接看懂的状态。
             // 如果因为任何原因钩头没了（被销毁、被关掉），这里补一个出来，
@@ -887,9 +1055,6 @@ namespace Yujian.Prototype
             pendingDegrees = 0f;
             revolutionAccumulator = 0f;
 
-            hud.SetPrompt(message + " —— 按住鼠标向左拖，把钩爪摇回来");
-            hud.SetState("收绳");
-
             if (rope != null)
             {
                 rope.enabled = true;
@@ -897,6 +1062,9 @@ namespace Yujian.Prototype
 
             // 收绳时其余钩爪一并收回（它们的目标已经崩了）
             RetractAllExtras();
+
+            // 2026-12-10：槽耗尽即脱手，不再给手摇窗口，也不再等任何计时
+            BeginDetach("攻击槽耗尽");
         }
 
         private void ReelIn(float degrees)
@@ -921,7 +1089,7 @@ namespace Yujian.Prototype
 
             if (distance <= 0.001f)
             {
-                Finish(false, "钩爪已收回（左键重新抛）");
+                Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
                 return;
             }
 
@@ -929,7 +1097,7 @@ namespace Yujian.Prototype
 
             if (distance <= pull)
             {
-                Finish(false, "钩爪已收回（左键重新抛）");
+                Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
                 return;
             }
 
@@ -954,6 +1122,29 @@ namespace Yujian.Prototype
             UpdateTrajectoryPreview();
             TickExtras(deltaTime);
 
+            // 槽满就炸，**不等下一次转圈输入**。
+            // 玩家看到槽满通常会停手（甚至以为已经打完了），而原来只在 OnCounterClockwise 里判定，
+            // 停手就等于永远不触发——必须等到下一次攻击再动鼠标才「补」出来。
+            // 这里改成每帧判定，满的那一刻当帧就打。
+            if (state == State.Tension && IsGaugeFull(target))
+            {
+                Smash();
+            }
+
+            if (state == State.BulletTime)
+            {
+                // 慢放期间 timeScale 变小，这里必须用真实时间，否则 1 秒会被拖成 3 秒多。
+                // 取两者较大值：游戏里 unscaled 更大（正确）；EditMode 测试里传一个大 delta 也能驱动。
+                bulletTimeRemaining -= Mathf.Max(deltaTime, Time.unscaledDeltaTime);
+
+                if (bulletTimeRemaining <= 0f)
+                {
+                    BeginRetract(smashedThisAttack ? "重击命中！" : "钩爪脱落");
+                }
+
+                return;
+            }
+
             if (state == State.Flying)
             {
                 AdvanceHook(deltaTime);
@@ -963,6 +1154,12 @@ namespace Yujian.Prototype
             if (state == State.Retracting)
             {
                 AdvanceRetract(deltaTime);
+                return;
+            }
+
+            if (state == State.Falling)
+            {
+                AdvanceFalling(deltaTime);
                 return;
             }
 
@@ -989,7 +1186,7 @@ namespace Yujian.Prototype
 
             if (target.Stamina01 <= 0f)
             {
-                BeginReel("攻击槽耗尽 —— 钩爪脱开了，逆时针把钩爪收回来");
+                BeginReel();
                 return;
             }
 
@@ -1048,7 +1245,8 @@ namespace Yujian.Prototype
                 return;
             }
 
-            bool headDriven = state == State.Flying || state == State.Retracting || state == State.Reeling;
+            bool headDriven = state == State.Flying || state == State.Retracting ||
+                              state == State.Reeling || state == State.Falling;
 
             if (!headDriven && target == null)
             {
@@ -1102,6 +1300,22 @@ namespace Yujian.Prototype
 
             return audio;
         }
+
+#if UNITY_EDITOR
+        /// <summary>测试用：跳过飞行，直接把目标设为咬住状态。</summary>
+        public void AttachForTest(PrototypeBoatEnemy enemy)
+        {
+            target = enemy;
+            state = State.Tension;
+            attachPoint = enemy != null ? enemy.transform.position : Vector3.zero;
+        }
+
+        /// <summary>测试用：直接打一记重击，用来验证 Released 是否真的抛出。</summary>
+        public void SmashForTest()
+        {
+            Smash();
+        }
+#endif
 
         /// <summary>强化后的钩爪伤害（不含暴击）。</summary>
         private float EffectiveHookDamage()
@@ -1202,6 +1416,7 @@ namespace Yujian.Prototype
                     return;
             }
         }
+
 
         private void AttachExtra(ExtraHook hook, PrototypeBoatEnemy enemy, Vector3 point)
         {
@@ -1434,16 +1649,27 @@ namespace Yujian.Prototype
 
             if (hud != null)
             {
-                hud.FlashDamage($"{damage:0} 伤害！");
+                hud.ShowFloatingDamage(enemy.transform.position + Vector3.up, $"{damage:0}", true);
             }
         }
 
         private void Smash()
         {
+            if (target == null)
+            {
+                return;
+            }
+
+            Debug.Log($"[Grapple] 槽满重击：目标 {target.name}，血量 {target.MaxHealth:0}，" +
+                      $"耐力 {target.Stamina01:0.000}", this);
+
             // 默认：钩爪常规伤害的暴击倍数 —— 这样它永远跟着钩爪伤害走，
             // 调高钩爪，暴击一起变强，不用两头对表。
             float damage = PrototypeGrappleDamage.SmashDamage(
                 EffectiveHookDamage(), critMultiplier, loadout, target != null ? target.MaxHealth : 0f);
+
+            // 先算「会不会打死」再扣血：扣完血就查不到了
+            bool lethal = target != null && damage >= target.CurrentHealth;
 
             target.TakeDamage(damage);
             PlayGaugeFull();
@@ -1453,10 +1679,40 @@ namespace Yujian.Prototype
 
             if (hud != null)
             {
-                hud.FlashDamage($"{damage:0} 伤害！");
+                hud.ShowFloatingDamage(FloatingAnchor(), $"{damage:0}", true);
             }
 
-            Finish(true, "重击命中！");
+            // 先抛事件再进入演出：之后 target 会在收绳开始时清掉，就拿不到位置了
+            if (Released != null)
+            {
+                Released.Invoke(attachPoint != Vector3.zero ? attachPoint : Muzzle(), lethal);
+            }
+            else
+            {
+                // 重击打出来了，但没人接——多半是强反馈没开（菜单 屿见/原型/钩爪/⑨）
+                Debug.LogWarning("[Grapple] 槽满重击了，但强反馈没有订阅者。检查菜单「屿见/原型/钩爪/⑨ 开启强反馈」。", this);
+            }
+
+            // 状态机：槽满 → **子弹时间**（伤害已结算，钩爪还咬着）→ 时长到了才收绳 → 收回到位才 Idle。
+            // 原来是打完立刻 Finish（钩爪瞬间消失），完全看不到「打完再收回」这一拍。
+            smashedThisAttack = true;
+
+            if (Released == null)
+            {
+                // 没人接演出就别空等：直接走收绳，维持原来的节奏
+                BeginRetract("重击命中！");
+                return;
+            }
+
+            state = State.BulletTime;
+            bulletTimeRemaining = bulletTimeSeconds;
+
+            if (hud != null)
+            {
+                hud.SetGauge(0f, Color.white);
+                hud.SetState("子弹时间");
+                hud.SetPrompt("重击命中！");
+            }
         }
 
         private void Finish(bool success, string message)
@@ -1476,6 +1732,7 @@ namespace Yujian.Prototype
             target = null;
             state = State.Idle;
             pendingDegrees = 0f;
+            smashedThisAttack = false;
             revolutionAccumulator = 0f;
             previousMouseDelta = Vector2.zero;
 
@@ -1499,6 +1756,8 @@ namespace Yujian.Prototype
                 hud.SetPrompt(success ? message : message + "（左键重新发射）");
                 hud.SetState(success ? "命中" : "空闲");
             }
+
+
         }
 
         /// <summary>

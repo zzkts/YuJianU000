@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -119,6 +120,24 @@ namespace Yujian.Prototype
         [Tooltip("伤害数字停留时间（秒）")]
         [Min(0.1f)] public float damageFlashSeconds = 0.9f;
 
+        [Header("浮动伤害数字（锚在钩爪咬住的世界坐标）")]
+        [Tooltip("同屏最多几个；超出后复用最旧的那个，不会无限生成")]
+        [Min(1)] public int floatingCapacity = 16;
+
+        [Tooltip("每个数字存活多久（秒）")]
+        [Min(0.1f)] public float floatingLifetime = 0.8f;
+
+        [Tooltip("每秒向上飘多少屏幕像素")]
+        public float floatingRiseSpeed = 90f;
+
+        [Tooltip("横向随机抖动（像素），避免几个数字完全叠在一起")]
+        public float floatingJitterX = 26f;
+
+        [Min(1f)] public float floatingFontSize = 34f;
+
+        public Color floatingColor = new Color(1f, 0.85f, 0.32f, 1f);
+        public Color floatingHeavyColor = new Color(1f, 0.55f, 0.2f, 1f);
+
         [Header("渔网状态（右上）")]
         public HudTextStyle net = new HudTextStyle
         {
@@ -167,6 +186,19 @@ namespace Yujian.Prototype
         private Image gaugeFill;
         private float damageTimer;
         private bool built;
+        private RectTransform canvasRect;
+        private Camera floatingCamera;
+        private bool warnedNoCamera;
+
+        private sealed class FloatingEntry
+        {
+            public Text Label;
+            public Vector3 World;
+            public float Age;
+            public Vector2 Jitter;
+        }
+
+        private readonly List<FloatingEntry> floatingEntries = new List<FloatingEntry>();
         private GameObject canvasRoot;
 
         /// <summary>
@@ -252,6 +284,7 @@ namespace Yujian.Prototype
             Canvas canvas = canvasObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = sortingOrder;
+            canvasRect = canvasObject.GetComponent<RectTransform>();
 
             CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -314,6 +347,12 @@ namespace Yujian.Prototype
         }
 
         private void Update()
+        {
+            TickDamageFlash();
+            TickFloatingDamage();
+        }
+
+        private void TickDamageFlash()
         {
             if (damageTimer <= 0f || damageText == null)
             {
@@ -406,6 +445,206 @@ namespace Yujian.Prototype
             damageText.text = message;
             damageText.color = damage.color;
             damageTimer = damageFlashSeconds;
+        }
+
+        // ---------------- 浮动伤害数字 ----------------
+
+        /// <summary>
+        /// 指定浮动数字用哪台相机换算世界坐标。
+        /// 战斗相机是运行时建的、没有 MainCamera 标签，所以这里必须由战斗主类显式传进来；
+        /// 否则 Camera.main 会拿到岛上那台相机（或 null），数字会被算到画面外。
+        /// </summary>
+        public void SetViewCamera(Camera camera)
+        {
+            floatingCamera = camera;
+        }
+
+        /// <summary>
+        /// 在**世界坐标**处弹一个伤害数字，向上飘并淡出。
+        /// 钩爪的伤害一律走这里，锚点是钩子咬住的位置，不再是屏幕中央那一行。
+        /// </summary>
+        public void ShowFloatingDamage(Vector3 worldPosition, string message, bool heavy = false)
+        {
+            ShowFloatingDamage(
+                worldPosition,
+                message,
+                heavy ? floatingHeavyColor : floatingColor,
+                heavy ? floatingFontSize * 1.5f : floatingFontSize);
+        }
+
+        public void ShowFloatingDamage(Vector3 worldPosition, string message, Color color, float fontSize)
+        {
+            EnsureBuilt();
+
+            if (canvasRoot == null)
+            {
+                return;
+            }
+
+            FloatingEntry entry = RentFloatingEntry();
+
+            if (entry == null)
+            {
+                return;
+            }
+
+            entry.World = worldPosition;
+            entry.Age = 0f;
+            entry.Jitter = new Vector2(UnityEngine.Random.Range(-floatingJitterX, floatingJitterX), 0f);
+
+            entry.Label.text = message;
+            entry.Label.color = color;
+            entry.Label.fontSize = Mathf.RoundToInt(fontSize);
+            entry.Label.gameObject.SetActive(true);
+
+            // 后弹的压在上面，避免被先弹的盖住
+            entry.Label.transform.SetAsLastSibling();
+
+            PlaceFloating(entry);
+        }
+
+        private FloatingEntry RentFloatingEntry()
+        {
+            FloatingEntry oldest = null;
+
+            for (int i = 0; i < floatingEntries.Count; i++)
+            {
+                FloatingEntry entry = floatingEntries[i];
+
+                if (entry?.Label == null)
+                {
+                    continue;
+                }
+
+                if (!entry.Label.gameObject.activeSelf)
+                {
+                    return entry;
+                }
+
+                if (oldest == null || entry.Age > oldest.Age)
+                {
+                    oldest = entry;
+                }
+            }
+
+            if (floatingEntries.Count < Mathf.Max(1, floatingCapacity))
+            {
+                FloatingEntry created = CreateFloatingEntry();
+
+                if (created != null)
+                {
+                    floatingEntries.Add(created);
+                }
+
+                return created;
+            }
+
+            return oldest;
+        }
+
+        private FloatingEntry CreateFloatingEntry()
+        {
+            GameObject go = new GameObject("FloatDamage", typeof(RectTransform));
+            go.transform.SetParent(canvasRoot.transform, false);
+
+            Text text = go.AddComponent<Text>();
+            text.font = ResolveFont();
+            text.fontSize = Mathf.RoundToInt(floatingFontSize);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.supportRichText = false;
+
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(260f, 70f);
+
+            go.SetActive(false);
+
+            return new FloatingEntry { Label = text };
+        }
+
+        private void PlaceFloating(FloatingEntry entry)
+        {
+            if (entry?.Label == null || canvasRect == null)
+            {
+                return;
+            }
+
+            if (floatingCamera == null)
+            {
+                floatingCamera = Camera.main;
+            }
+
+            if (floatingCamera == null)
+            {
+                // 没有相机 = 数字一定看不见。喊一次就够，别每帧刷屏。
+                if (!warnedNoCamera)
+                {
+                    warnedNoCamera = true;
+                    Debug.LogWarning("[HUD] 浮动伤害数字没有可用相机：请确认战斗主类调过 " +
+                                     "PrototypeBoatHud.SetViewCamera（BoatCamera 没有 MainCamera 标签）。", this);
+                }
+
+                return;
+            }
+
+            Vector3 screen = floatingCamera.WorldToScreenPoint(entry.World);
+
+            if (screen.z <= 0f)
+            {
+                // 在相机背后：直接藏掉，不然会镜像飘到画面另一侧
+                entry.Label.gameObject.SetActive(false);
+                return;
+            }
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    canvasRect, screen, null, out Vector2 local))
+            {
+                return;
+            }
+
+            float rise = floatingRiseSpeed * entry.Age;
+            entry.Label.rectTransform.anchoredPosition = local + entry.Jitter + Vector2.up * rise;
+
+            float t = Mathf.Clamp01(entry.Age / Mathf.Max(0.01f, floatingLifetime));
+            Color color = entry.Label.color;
+            color.a = 1f - t * t;
+            entry.Label.color = color;
+        }
+
+        private void TickFloatingDamage()
+        {
+            if (!built || floatingEntries.Count == 0)
+            {
+                return;
+            }
+
+            // 刻意用 deltaTime（受 timeScale 影响）：子弹时间里数字也一起变慢，和演出同步
+            float delta = Time.deltaTime;
+
+            for (int i = 0; i < floatingEntries.Count; i++)
+            {
+                FloatingEntry entry = floatingEntries[i];
+
+                if (entry?.Label == null || !entry.Label.gameObject.activeSelf)
+                {
+                    continue;
+                }
+
+                entry.Age += delta;
+
+                if (entry.Age >= floatingLifetime)
+                {
+                    entry.Label.gameObject.SetActive(false);
+                    continue;
+                }
+
+                PlaceFloating(entry);
+            }
         }
 
         // ---------------- 建 UI 工具 ----------------

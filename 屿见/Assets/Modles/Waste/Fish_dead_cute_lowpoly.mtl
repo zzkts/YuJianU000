@@ -1,0 +1,35 @@
+# converted from ASCII FBX by fbx2obj.py
+newmtl body_orange
+Kd 1.0000 0.5500 0.1300
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl body_white
+Kd 0.9800 0.9700 0.9300
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl eye_white
+Kd 1.0000 0.9900 0.9700
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl eye_dark
+Kd 0.0900 0.0800 0.0900
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl cheek_pink
+Kd 0.9900 0.6000 0.6200
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
