@@ -1,0 +1,104 @@
+{
+  "tool": "game-music-toolkit",
+  "toolVersion": "1.0.0",
+  "spec": {
+    "kind": "sfx",
+    "name": "sfx_hook_hit",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": null,
+    "mood": null,
+    "tempo": null,
+    "key": "A",
+    "scale": null,
+    "bars": 16,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": false,
+    "density": null,
+    "reverb": null,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": null,
+    "properties": {},
+    "preset": "hit",
+    "duration": 0.22,
+    "gain": 1.0
+  },
+  "music": {
+    "kind": "sfx",
+    "preset": "hit",
+    "description": "受击：中频噪声爆 + 低频冲击",
+    "durationSeconds": 0.22
+  },
+  "render": {
+    "samples": 9702,
+    "sampleRate": 44100,
+    "durationSeconds": 0.22,
+    "loop": false,
+    "loopStart": 0,
+    "loopEnd": 9702,
+    "notesRendered": 1,
+    "tailSeconds": 0.0,
+    "normalizeGain": 1.0,
+    "stats": {
+      "peak": 0.891251,
+      "peakDbfs": -1.0,
+      "rms": 0.108447,
+      "rmsDbfs": -19.296,
+      "crestFactorDb": 18.296,
+      "dcOffset": -0.0,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "ok": true,
+    "verdicts": [
+      "通过"
+    ],
+    "reasons": [],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\SFX\\sfx_hook_hit.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 9702,
+      "durationSeconds": 0.22,
+      "dataBytes": 38808,
+      "fileBytes": 38852,
+      "loop": null,
+      "hasSmplChunk": false,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.891205,
+      "peakDbfs": -1.0,
+      "rms": 0.108437,
+      "rmsDbfs": -19.296,
+      "crestFactorDb": 18.3,
+      "dcOffset": -2.27e-06,
+      "clippedSamples": 0,
+      "silentRatio": 0.2422,
+      "dominantFrequencyHz": 107.67,
+      "dominantMagnitude": 0.0089,
+      "spectralCentroidHz": 4092.1,
+      "expectedDurationSeconds": 0.22,
+      "durationDeltaSeconds": 0.0
+    }
+  },
+  "files": [
+    {
+      "path": "sfx_hook_hit.spec.json",
+      "bytes": 406,
+      "sha256": "83b9927e32d56f709dfbc8a323152593abe29b6dc8220237bfdf2fc2f715271f"
+    },
+    {
+      "path": "sfx_hook_hit.wav",
+      "bytes": 38852,
+      "sha256": "39c5be0d0224013dc97845707873c1a63b871e2d9586a444e318c4c57023c2df"
+    }
+  ]
+}

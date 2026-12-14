@@ -1012,7 +1012,13 @@ namespace Yujian.UI
         private static Sprite cachedUISprite;
         private static bool triedUISprite;
 
-        /// <summary>内置的九宫格底图。取不到就退化成纯色矩形，不影响功能。</summary>
+        /// <summary>
+        /// 底图。改用项目里现成的 <see cref="RuntimeUISprite.RoundedPanel"/>。
+        ///
+        /// 原来调 <c>Resources.GetBuiltinResource&lt;Sprite&gt;("UI/Skin/UISprite.psd")</c>，
+        /// 但 Unity 6 已经不提供这个内置资源了——调用会连刷两条 Error，
+        /// 而且 sprite 为 null 时 <c>Image.Type.Sliced</c> 失效，面板变成生硬的纯色矩形。
+        /// </summary>
         private static Sprite UISprite()
         {
             if (triedUISprite)
@@ -1021,7 +1027,7 @@ namespace Yujian.UI
             }
 
             triedUISprite = true;
-            cachedUISprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
+            cachedUISprite = RuntimeUISprite.RoundedPanel;
             return cachedUISprite;
         }
 

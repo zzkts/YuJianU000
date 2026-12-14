@@ -1,0 +1,28 @@
+# converted from ASCII FBX by fbx2obj.py
+newmtl body_blue
+Kd 0.1180 0.5880 0.8470
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl cap_white
+Kd 0.9490 0.9490 0.9330
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl label_blue
+Kd 0.0430 0.2310 0.5450
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl label_text
+Kd 0.9100 0.9410 0.9650
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1

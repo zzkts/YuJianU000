@@ -149,6 +149,17 @@ namespace Yujian.Audio
             PlayInternal(id, worldPosition, true);
         }
 
+        /// <summary>
+        /// 配置表里是否有这条可用音效（条目存在且素材不为空）。
+        /// 调用方据此决定要不要走自己的兜底素材——否则 Play 是空操作，
+        /// 调用方没法知道"到底响没响"。
+        /// </summary>
+        public static bool HasClip(AudioId id)
+        {
+            AudioManager manager = Instance;
+            return manager != null && manager.catalog != null && manager.catalog.TryGet(id, out _);
+        }
+
         /// <summary>播放 / 切换背景音乐。传 <see cref="AudioId.None"/> 等于淡出停止。</summary>
         public static void PlayMusic(AudioId id)
         {

@@ -11,9 +11,18 @@
 
 3. 改动只在编译层面验证过时，交付说明必须写"未 Play 验收"，不能省略。
 
+4. **同等功能下必须选开销最小的实现**（2026-12-10 用户明确要求，强制）。
+   - 写功能前先问一句：有没有「不分配 / 不复查 / 不用每帧」的做法？先选它，再写代码。
+   - 具体红线：热路径（Update / 命中判定 / 每帧跟随）里禁止 `new`、`GetComponent`、`GetComponentInParent`、`Shader.Find`、LINQ；这些在初始化阶段做一次并缓存。
+   - 一次性事件（特效、开箱、弹窗）不要每次 `new GameObject` + `AddComponent` + `Destroy`；用常驻对象 + 参数驱动（如粒子 `Emit(count)`）。
+   - 全局 `Time.timeScale` 之类的低成本方案优先于逐对象时间缩放。
+   - 交付说明里要写：这版为什么这样实现、相对朴素写法省掉了什么。
+
 ## 项目事实
 
 - Unity 6000.3.8f1 + URP 17.3，编辑器路径 `D:\Unity6\Editor\Unity.exe`。
-- EditMode 全量 403 个用例（2026-11-30 全通过）。
+- EditMode 全量 469 个用例（2026-12-10：最近一次全绿为 465，新增 4 条待编辑器释放后跑）。
 - 跑测试必须用纯 ASCII 输出路径（`C:\temp\*.xml`），带空格/中文时不会生成文件却返回 0。
 - 正式场景：`Assets/Scenes/GameScene.unity`；验证场景一律另建，命名 `Prototype_*.unity`。
+
+5. **建筑模型摆放朝向固定为 X -90°、Z 180°**（2026-12-13 强制）。模型是 Z-up 导出，不转会躺倒；所有建筑一视同仁。修复系统里用 `BuildingRepairSite.CorrectModelRotation(rotation)`。

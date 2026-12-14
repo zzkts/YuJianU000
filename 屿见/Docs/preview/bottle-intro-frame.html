@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>漂流瓶介绍 · 鼓浪屿相框预览</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #1b1d24;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: 24px; box-sizing: border-box;
+  }
+  .stage { width: 640px; height: 480px; position: relative; }
+  .panel {
+    position: absolute; inset: 0;
+    background: rgba(18, 20, 28, 0.96);
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.05);
+  }
+  .title {
+    position: absolute; left: 32px; right: 32px; top: 26px; height: 54px;
+    display: flex; align-items: center;
+    font-size: 28px; color: #ffdb8c;
+  }
+  .slot { position: absolute; top: 87px; width: 190px; height: 133px; }
+  .slot1 { left: 45px; }
+  .slot2 { left: 225px; }
+  .slot3 { left: 405px; }
+  .frame {
+    position: absolute; inset: 0;
+    background: #eddec1;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 6px 8px 0 rgba(0,0,0,0.35);
+  }
+  .frame img {
+    width: 172px; height: 115px;
+    object-fit: contain;
+    box-shadow: 0 0 0 2.5px #33616f;
+  }
+  .body {
+    position: absolute; left: 32px; right: 32px; top: 300px; bottom: 90px;
+    font-size: 19px; line-height: 1.62; color: #dbe0eb; white-space: pre-wrap;
+  }
+  .reward { color: #ffdb8c; }
+  .button {
+    position: absolute; left: 220px; top: 404px; width: 200px; height: 52px;
+    border-radius: 10px; background: rgba(255, 219, 140, 0.22);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: #ffdb8c;
+  }
+  .note { max-width: 640px; font-size: 13px; line-height: 1.7; color: #8b93a3; }
+  .note b { color: #c9d1e0; font-weight: 500; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="panel">
+      <div class="title">三张残页</div>
+
+      <div class="slot slot1"><div class="frame"><img src="../Assets/Pictures/1.png" alt="1"></div></div>
+      <div class="slot slot2"><div class="frame"><img src="../Assets/Pictures/2.png" alt="2"></div></div>
+      <div class="slot slot3"><div class="frame"><img src="../Assets/Pictures/3.png" alt="3"></div></div>
+
+      <div class="body">瓶子里塞着三张残页：一张画着岛屿轮廓，一张是写到一半的信，还有一张只剩几行账目。
+拼起来像是有人在这里住过。
+
+<span class="reward">相框：暖沙底 + 海蓝细线 + 右下投影</span></div>
+      <div class="button">确认</div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>取色</b>：暖沙 <code>#EDDEC1</code>（老别墅外墙）/ 海蓝 <code>#33616F</code>（鼓浪屿的海）。
+    <br><b>可调</b>：Frame Enabled、Frame Color、Frame Accent Color、Frame Padding（默认 9px）、Frame Accent Padding（默认 2.5px）。
+    <br>悬停时图片会从卡纸里轻轻顶出来，框保持不动。
+  </div>
+</body>
+</html>

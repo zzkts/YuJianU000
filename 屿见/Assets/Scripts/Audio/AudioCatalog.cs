@@ -68,6 +68,39 @@ namespace Yujian.Audio
 
                 return UnityEngine.Random.Range(low, high);
             }
+
+#if UNITY_EDITOR
+            /// <summary>
+            /// 编辑器向导专用：带 ID 新建一条空条目。
+            /// id 是私有字段，**外层类也不能直接赋值**（C# 的私有只对嵌套类单向开放），
+            /// 所以给一个工厂方法，别在向导里用反射或 SerializedObject 按字符串找字段。
+            /// </summary>
+            public static Entry EditorCreate(AudioId id)
+            {
+                Entry entry = new Entry();
+                entry.id = id;
+                return entry;
+            }
+
+            /// <summary>
+            /// 编辑器向导专用：一次性写好整条参数。
+            /// 用方法而不是让向导拿 SerializedObject 按字符串找字段——字段改名时这里会编译报错，
+            /// 字符串找不到只会静默失败（配好了却没生效，最难查）。
+            /// </summary>
+            public void EditorSet(AudioClip clip, AudioChannel channel, float volume,
+                                  Vector2 pitchRange, float cooldownSeconds, bool spatial,
+                                  float minDistance, float maxDistance)
+            {
+                this.clip = clip;
+                this.channel = channel;
+                this.volume = Mathf.Clamp01(volume);
+                this.pitchRange = pitchRange;
+                this.cooldownSeconds = Mathf.Max(0f, cooldownSeconds);
+                this.spatial = spatial;
+                this.minDistance = Mathf.Max(0f, minDistance);
+                this.maxDistance = Mathf.Max(0f, maxDistance);
+            }
+#endif
         }
 
         [Tooltip("全部音频条目。同一个 ID 不要出现两次")]
@@ -116,6 +149,33 @@ namespace Yujian.Audio
         {
             lookup = null;
         }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// 编辑器向导专用：按 ID 取条目，没有就追加一条（不填参数，由调用方用 Entry.EditorSet 填）。
+        /// 追加而不是覆盖整个列表——策划手工配过的其它条目不会被向导清掉。
+        /// </summary>
+        public Entry EditorGetOrCreateEntry(AudioId id, out bool created)
+        {
+            lookup = null;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                Entry entry = entries[i];
+
+                if (entry != null && entry.Id == id)
+                {
+                    created = false;
+                    return entry;
+                }
+            }
+
+            Entry fresh = Entry.EditorCreate(id);
+            entries.Add(fresh);
+            created = true;
+            return fresh;
+        }
+#endif
 
         private void OnEnable()
         {

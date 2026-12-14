@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Yujian.Core;
+using Yujian.UI;
 
 namespace Yujian.Building
 {
@@ -295,7 +296,8 @@ namespace Yujian.Building
             panelRect.sizeDelta = new Vector2(278f, 118f);
 
             Image background = panel.GetComponent<Image>();
-            background.sprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
+            // Unity 6 不再提供内置的 UI/Skin/UISprite.psd，用程序生成的圆角九宫格图代替
+            background.sprite = RuntimeUISprite.RoundedPanel;
             background.type = Image.Type.Sliced;
             background.color = new Color(0.04f, 0.05f, 0.07f, 0.84f);
             background.raycastTarget = false;

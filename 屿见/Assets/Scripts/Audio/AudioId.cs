@@ -12,9 +12,16 @@ namespace Yujian.Audio
         None = 0,
 
         // ---------------- 界面 ----------------
+        /// <summary>全局按钮点击音的第 1 变体（A5）。三个变体由 UiClickSfx 随机轮换。</summary>
         UiClick = 10,
         UiOpen = 11,
         UiClose = 12,
+
+        /// <summary>按钮点击音第 2 变体（C#6）。不要单独调用，走 UiClickSfx.Play()。</summary>
+        UiClickB = 13,
+
+        /// <summary>按钮点击音第 3 变体（E6）。不要单独调用，走 UiClickSfx.Play()。</summary>
+        UiClickC = 14,
 
         // ---------------- 金币 / 库存 ----------------
         CoinGain = 20,
