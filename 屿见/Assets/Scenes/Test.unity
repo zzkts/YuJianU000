@@ -8315,7 +8315,7 @@ MonoBehaviour:
   duration: 0.5
   rampSeconds: 0.25
   slowTimeScale: 0.5
-  zoomMagnification: 2.5
+  zoomMagnification: 1.26
   focusMoveRatio: 0.22
   heroOrbitDegrees: 22
   focusLookStrength: 0.838

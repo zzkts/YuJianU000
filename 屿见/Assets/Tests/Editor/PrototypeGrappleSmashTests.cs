@@ -42,6 +42,11 @@ namespace Yujian.Tests
             enemyRoot = new GameObject("Enemy");
             enemy = enemyRoot.AddComponent<PrototypeBoatEnemy>();
             enemy.ConfigureStamina(100f, 0f, 5f, 8f, 0f);
+
+            // EditMode 里 AddComponent **不会**触发 Awake（普通 MonoBehaviour 只在播放模式走生命周期），
+            // 所以血量还停在 0 —— 那样任何伤害都算「致死」，lethal 恒为 true。
+            // 这里显式跑一次战斗重置，把血量拉满。
+            enemy.ResetForBattle(enemyRoot.transform.position);
         }
 
         [TearDown]

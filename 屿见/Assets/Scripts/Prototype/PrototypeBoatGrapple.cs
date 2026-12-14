@@ -587,8 +587,12 @@ namespace Yujian.Prototype
             state = State.Retracting;
             target = null;
 
-            hud.SetPrompt(reason + " —— 钩爪收回中");
-            hud.SetState("收回");
+            // hud 允许为空：EditMode 测试与无 HUD 的调用方都会走到这里
+            if (hud != null)
+            {
+                hud.SetPrompt(reason + " —— 钩爪收回中");
+                hud.SetState("收回");
+            }
         }
 
         private void AdvanceRetract(float deltaTime)

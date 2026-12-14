@@ -18,7 +18,12 @@ namespace Yujian.Prototype
     /// 那种做法在船还在动的时候一定会有一次硬跳。
     ///
     /// 还原：菜单「屿见 / 原型 / 钩爪 / ⑩ 还原强反馈」会把本组件删掉并把 timeScale 复位。
+    ///
+    /// 为什么执行顺序要排到最后：相机是船的**子物体**，船体运动在 Update 里挪位置、运动脚本在 Update 里写旋转，
+    /// 别的相机/UI 脚本也可能在 LateUpdate 里写同一台相机。本类是「叠加偏移」，必须晚于它们落笔才不会被覆盖，
+    /// 否则表现就是「慢放播了、镜头却没锁」。
     /// </summary>
+    [DefaultExecutionOrder(10000)]
     [DisallowMultipleComponent]
     public class PrototypeGrappleFinisher : MonoBehaviour
     {
@@ -97,7 +102,9 @@ namespace Yujian.Prototype
         private int currentParticleCount;
         private float currentParticleSpeed;
         private float currentSlowTimeScale;
-        private float currentDuration;
+        // 初值给 1：Weight() 是公开的，构造后、第一次 Trigger 之前也可能被调用，
+        // 那时 currentDuration 还是 0 会让 ramp 归一化成 1，权重曲线整个失效（测试抓到的就是这个）。
+        private float currentDuration = 1f;
         private float currentLookStrength;
 
         // 触发瞬间把「机位到焦点」的距离与方向定死：之后相机在固定点上，
@@ -106,8 +113,19 @@ namespace Yujian.Prototype
         private Vector3 lockedDirection = Vector3.back;
 
         private Vector3 naturalLocalPosition;
+        private Quaternion naturalLocalRotation = Quaternion.identity;
         private bool hasNaturalLocalPosition;
+
+        /// <summary>演出开始用的那台相机。相机可能中途被销毁重建，靠它判断基线（自然机位 / 基准 FOV）是否还属于当前相机。</summary>
+        private Camera effectCamera;
         private ParticleSystem burstSystem;
+
+        // 诊断用：演出在播却没真正写相机时只喊一次，避免每帧刷屏把真正的报错顶掉
+        private bool warnedNoCameraWrite;
+        private bool warnedZeroWeight;
+
+        /// <summary>仅测试用：绕过场景查找直接指定「战斗相机」。运行时恒为 null。</summary>
+        internal Camera BoatCameraForTest;
 
         /// <summary>特效是否正在播。</summary>
         public bool IsPlaying => playing;
@@ -124,6 +142,7 @@ namespace Yujian.Prototype
             if (viewCamera != null)
             {
                 baseFov = viewCamera.fieldOfView;
+                effectCamera = viewCamera;
             }
         }
 
@@ -154,17 +173,27 @@ namespace Yujian.Prototype
                 grapple = FindFirstObjectByType<PrototypeBoatGrapple>(FindObjectsInactive.Include);
             }
 
-            if (viewCamera == null)
-            {
-                // 战斗相机是运行时创建的 BoatCamera（depth 100），没有 MainCamera 标签。
-                // 直接拿 Camera.main / 第一个相机，很可能拿到被它压在下面的岛屿相机——改了也看不见。
-                PrototypeBoatCombat combat = FindFirstObjectByType<PrototypeBoatCombat>(
-                    FindObjectsInactive.Include);
+            // 战斗相机优先，而且**每次解析都校正**。
+            //
+            // 为什么不能只在 viewCamera == null 时解析：本组件的 Awake 跑在进战斗之前，
+            // 那时 BuildCamera() 还没建出 BoatCamera，下面的「取 depth 最大」兜底会先抓到岛屿相机。
+            // 一旦锁到岛屿相机，viewCamera 就非空了，之后永远不再解析 ——
+            // 表现为「慢放照播、镜头一动不动」（慢放由 Tick 推进，与相机无关）。
+            PrototypeBoatCombat combat = FindFirstObjectByType<PrototypeBoatCombat>(
+                FindObjectsInactive.Include);
 
-                if (combat != null)
+            Camera boatCamera = BoatCameraForTest != null
+                ? BoatCameraForTest
+                : (combat != null ? combat.BoatCamera : null);
+
+            if (boatCamera != null)
+            {
+                if (viewCamera != boatCamera)
                 {
-                    viewCamera = combat.BoatCamera;
+                    viewCamera = boatCamera;
                 }
+
+                return;
             }
 
             if (viewCamera == null)
@@ -188,6 +217,49 @@ namespace Yujian.Prototype
             }
         }
 
+        /// <summary>
+        /// 演出中途补找相机。只认战斗自己的 BoatCamera——<see cref="ResolveReferences"/> 里
+        /// 「取 depth 最大」的兜底在这种时刻可能抓到岛屿相机，把特效写到看不见的地方，比不写更糟。
+        /// </summary>
+        private bool TryReacquireViewCamera()
+        {
+            PrototypeBoatCombat combat = FindFirstObjectByType<PrototypeBoatCombat>(
+                FindObjectsInactive.Include);
+
+            Camera found = combat != null ? combat.BoatCamera : null;
+
+            if (found == null)
+            {
+                return false;
+            }
+
+            viewCamera = found;
+
+            // 换了一台相机：基准 FOV 和自然机位都属于它自己。继续用上一台的基线，
+            // 会把它硬拽到上一台相机（甚至上一艘船）的位置上，看起来比不锁还怪。
+            if (effectCamera != found)
+            {
+                effectCamera = found;
+                baseFov = found.fieldOfView;
+                naturalLocalPosition = found.transform.localPosition;
+                hasNaturalLocalPosition = true;
+            }
+
+            return true;
+        }
+
+        /// <summary>一次性诊断：同一段演出里同样的原因只喊一次，避免每帧刷屏把真报错顶掉。</summary>
+        private void WarnOnce(ref bool flag, string message)
+        {
+            if (flag)
+            {
+                return;
+            }
+
+            flag = true;
+            Debug.LogWarning(message, this);
+        }
+
         private void OnReleased(Vector3 point, bool lethal)
         {
             Trigger(point, lethal);
@@ -196,6 +268,7 @@ namespace Yujian.Prototype
         /// <summary>
         /// 触发一次（默认普通反馈）。**正在播时再次触发会重播**——原来直接 return，
         /// 只要上一次因为任何原因停在 playing=true，后面的触发就全被吞掉（表现为「要再打一次才出现」）。
+        /// 例外只有两种：同一帧的重复上报（吞掉）与「普通升级成击杀」（就地升强度，不重播）。
         /// </summary>
         public void Trigger(Vector3 point)
         {
@@ -205,6 +278,32 @@ namespace Yujian.Prototype
         /// <summary>触发一次。<paramref name="lethal"/> = 这一下把目标打死了。</summary>
         public void Trigger(Vector3 point, bool lethal)
         {
+            // 同一次命中会被两条路各报一遍：敌人 Died（<c>PlayKillCam</c>）与钩爪 Released，
+            // 而且都落在同一帧（elapsed 还是 0）。击杀时先到的是 Died，原来的逻辑会在这里重播，
+            // 于是粒子炸两遍、焦点被换成钩爪挂点、镜头当场跳一下——只有击杀才会碰到的错位。
+            // 同一帧的重复上报直接忽略：参数本来就一样，重播只会更差。
+            if (playing && elapsed <= 0f && lethalShot == lethal)
+            {
+                return;
+            }
+
+            // 击杀砸在普通反馈的尾巴上：不重播（重播会把镜头拽回去再推一次，看着像抽搐），
+            // 只把数值升到击杀那一档，时间轴继续走。这样两条分支功能完全一致，差别只剩强度。
+            if (playing && lethal && !lethalShot)
+            {
+                lethalShot = true;
+                currentMagnification = killMagnification;
+                currentPushRatio = killPushRatio;
+                currentOrbitDegrees = killOrbitDegrees;
+                currentSlowTimeScale = killSlowTimeScale;
+                currentLookStrength = killFocusLookStrength;
+
+                // 时长只往后延不缩短：缩短会让 Weight(elapsed/currentDuration) 当场跳一档
+                currentDuration = Mathf.Max(currentDuration, killDuration);
+
+                return;
+            }
+
             if (playing)
             {
                 RestoreAll();
@@ -223,6 +322,17 @@ namespace Yujian.Prototype
             focusPoint = point;
             lethalShot = lethal;
 
+            if (logFlow)
+            {
+                Transform cameraParent = viewCamera.transform.parent;
+                Debug.Log($"[Finisher] 相机绑定：{viewCamera.name}（父物体={(cameraParent != null ? cameraParent.name : "无")}，" +
+                          $"depth={viewCamera.depth}）；这是渲染画面的那台吗？（战斗相机 depth 应为 100）", this);
+            }
+
+            // 每次重开都重新给诊断计一次数：一段演出只该喊一条
+            warnedNoCameraWrite = false;
+            warnedZeroWeight = false;
+
             // 两套参数：普通反馈 / 击杀反馈。击杀那套倍率更大、粒子更多、慢放更狠、时长更长。
             currentMagnification = lethal ? killMagnification : zoomMagnification;
             currentPushRatio = lethal ? killPushRatio : focusMoveRatio;
@@ -235,8 +345,10 @@ namespace Yujian.Prototype
             // 击杀：默认完全锁死朝向；普通反馈沿用 Focus Look Strength（0.838 = 保留一点船身晃动）
             currentLookStrength = lethal ? killFocusLookStrength : focusLookStrength;
             baseFov = viewCamera.fieldOfView;
+            effectCamera = viewCamera;
 
             naturalLocalPosition = viewCamera.transform.localPosition;
+            naturalLocalRotation = viewCamera.transform.localRotation;
             hasNaturalLocalPosition = true;
 
             // 锁机位：距离与方向取触发那一刻，整段演出不再重算
@@ -296,9 +408,25 @@ namespace Yujian.Prototype
 
         private void LateUpdate()
         {
-            if (!playing || viewCamera == null || grapple == null)
+            if (!playing)
             {
                 return;
+            }
+
+            // 这里**故意不再判 grapple**：慢放由 Tick 推进、与钩爪引用无关。原来那半个条件一旦遇到
+            // grapple 引用失效（战斗对象会反复重建），整段相机覆盖被跳过、慢放却照播，
+            // 表现正好就是「有慢放、镜头没锁」。
+            if (viewCamera == null)
+            {
+                // 相机是运行时建的 BoatCamera，每次进战斗会重建；演出中途被销毁/换掉时当场补找，
+                // 否则这一帧不写，之后每帧都不写，一整段演出都看不到镜头动。
+                if (!TryReacquireViewCamera())
+                {
+                    WarnOnce(ref warnedNoCameraWrite,
+                        "[Finisher] 演出在播但相机丢失且补找失败：这一帧没有写入相机（慢放仍在跑）。");
+
+                    return;
+                }
             }
 
             float weight = Weight(Mathf.Clamp01(elapsed / currentDuration));
@@ -309,6 +437,14 @@ namespace Yujian.Prototype
 
             if (weight <= 0f)
             {
+                // 触发的同一帧 elapsed 还是 0，权重必然为 0，属于正常起步，不算异常；
+                // 已经跑起来却还是 0 才是参数错了（rampSeconds ≥ duration）。
+                if (elapsed > 0f)
+                {
+                    WarnOnce(ref warnedZeroWeight,
+                        "[Finisher] 演出进行中权重仍为 0：这一帧没有写入相机。检查 rampSeconds 与 duration。");
+                }
+
                 return;
             }
 
@@ -321,7 +457,13 @@ namespace Yujian.Prototype
                 ? cameraTransform.parent.TransformPoint(naturalLocalPosition)
                 : cameraTransform.position;
 
-            Quaternion naturalRotation = cameraTransform.rotation;
+            // 自然朝向不能直接读 cameraTransform.rotation：上一帧这里刚把相机拧向焦点，
+            // 读回来就是把「自己的输出」当成基准，插值会自引用 —— 权重回到 0 也回不正，
+            // 只能等 RestoreAll 硬切回去（表现为演出末尾镜头突然一跳）。
+            // 正确做法：由父节点（船）的当前朝向 × 触发时记录的局部朝向推出来。
+            Quaternion naturalRotation = cameraTransform.parent != null
+                ? cameraTransform.parent.rotation * naturalLocalRotation
+                : cameraTransform.rotation;
 
             if (lockedDistance > 0.01f)
             {
@@ -333,7 +475,11 @@ namespace Yujian.Prototype
                 Vector3 finalPosition = Vector3.Lerp(naturalPosition, heroPosition, weight);
                 cameraTransform.position = finalPosition;
 
-                Quaternion look = Quaternion.LookRotation(focusPoint - finalPosition, Vector3.up);
+                Vector3 toFocus = focusPoint - finalPosition;
+                Quaternion look = toFocus.sqrMagnitude > 0.000001f
+                    ? Quaternion.LookRotation(toFocus, Vector3.up)
+                    : naturalRotation;
+
                 cameraTransform.rotation = Quaternion.Slerp(naturalRotation, look,
                     Mathf.Clamp01(currentLookStrength * weight));
             }
@@ -519,13 +665,20 @@ namespace Yujian.Prototype
 
             PrototypeBoatGrapple.SuppressMouseTurn = false;
 
-            if (viewCamera != null && baseFov > 0f)
+            // 只还原「演出用的那台」：相机可能中途被换过，把旧基线写进新相机会把镜头硬拽到上一台的位置
+            if (viewCamera != null && viewCamera == effectCamera && baseFov > 0f)
             {
                 viewCamera.fieldOfView = baseFov;
 
                 if (hasNaturalLocalPosition)
                 {
                     viewCamera.transform.localPosition = naturalLocalPosition;
+
+                    // 旋转也必须还原。
+                    // 不还原的后果：演出把相机拧向焦点，结束时只回位置不回朝向，
+                    // 相机作为船的子物体就带着这个歪的局部旋转留在那儿 ——
+                    // 下一次推近从歪的基准开始，看起来就是「斜着放大」，而且每次累加。
+                    viewCamera.transform.localRotation = naturalLocalRotation;
                 }
             }
 

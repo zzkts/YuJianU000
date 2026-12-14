@@ -971,12 +971,15 @@ namespace Yujian.Prototype
                 finisher = GetComponent<PrototypeGrappleFinisher>();
             }
 
-            if (finisher == null || finisher.IsPlaying)
+            if (finisher == null)
             {
-                // 槽满重击已经自己触发过一次，这里不重复叠
                 return;
             }
 
+            // 正在播也照样调：击杀必须走击杀那一档。
+            // 以前这里「在播就跳过」，结果击杀砸在普通反馈的尾巴上时被降级成普通强度——
+            // 普通分支永远不会被跳过，只有击杀会被，这就是两条分支唯一的功能不对称。
+            // Finisher 内部会把在播的那一段就地升级（不重播、不跳镜头），同一帧的重复上报也会被它吞掉。
             finisher.Trigger(position + Vector3.up * 0.4f, true);
         }
 
