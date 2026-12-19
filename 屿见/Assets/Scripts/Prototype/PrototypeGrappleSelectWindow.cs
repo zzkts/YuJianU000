@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Yujian.UI;
@@ -11,15 +12,15 @@ namespace Yujian.Prototype
     ///
     /// 工作间的强化界面（唯一的成长入口，旧的 Tab 面板已删除）。
     ///
-    /// 操作：
+    /// 操作（2026-12-17 改为鼠标点击）：
     ///   C 或 Tab  打开 / 关闭
-    ///   R         花金币抽三项强化
-    ///   1 / 2 / 3 选中其中一项
+    ///   鼠标左键  点强化选项按钮 → 立即生效；没选项时点「抽取」按钮 → 花金币抽一组
     ///
     /// 只在**非战斗**阶段可用，和升级面板同一条规矩：出海前配装，出海后专心打。
     ///
-    /// 为什么不接收鼠标点击：面板开着时相机还要能拖，而且这个原型里没有常驻的 EventSystem
-    /// 与鼠标指针。全键盘既不抢输入，也不用维护焦点状态。
+    /// 2026-12-17：原来用 R 抽、1/2/3 选，现在整块换成真实 UI Button（Canvas 有 GraphicRaycaster，
+    /// 场景里已有 EventSystem + InputSystemUIInputModule）。面板开着时相机仍能拖——视角读的是
+    /// Mouse.current.delta，不走 EventSystem，所以按钮接收射线不会抢走镜头控制。
     /// </summary>
     [DisallowMultipleComponent]
     public class PrototypeGrappleSelectWindow : MonoBehaviour
@@ -39,6 +40,10 @@ namespace Yujian.Prototype
         [SerializeField] private Color accentColor = new Color(1f, 0.78f, 0.35f);
         [SerializeField] private Color dimColor = new Color(0.62f, 0.66f, 0.72f);
 
+        [Header("按钮配色")]
+        [SerializeField] private Color optionButtonColor = new Color(0.18f, 0.21f, 0.28f, 0.98f);
+        [SerializeField] private Color rollButtonColor = new Color(0.36f, 0.27f, 0.11f, 0.98f);
+
         private PrototypeGrappleLoadout loadout;
         private PrototypeBoatCombat combat;
         private Yujian.Player.PlayerCurrency currency;
@@ -48,6 +53,11 @@ namespace Yujian.Prototype
         private Text configText;
         private Text enhanceText;
         private Text hintText;
+        private RectTransform optionsRoot;
+        private readonly Button[] optionButtons = new Button[3];
+        private readonly Text[] optionLabels = new Text[3];
+        private Button rollButton;
+        private Text rollLabel;
         private bool built;
         private bool visible;
 
@@ -121,18 +131,7 @@ namespace Yujian.Prototype
                 return;
             }
 
-            if (keyboard.rKey.wasPressedThisFrame)
-            {
-                RollUpgrade();
-            }
-
-            if (HasOptions)
-            {
-                if (keyboard.digit1Key.wasPressedThisFrame) PickOption(0);
-                if (keyboard.digit2Key.wasPressedThisFrame) PickOption(1);
-                if (keyboard.digit3Key.wasPressedThisFrame) PickOption(2);
-            }
-
+            // 2026-12-17：R / 1 / 2 / 3 键盘操作已取消，改为鼠标点击面板上的按钮
             Refresh();
         }
 
@@ -316,40 +315,77 @@ namespace Yujian.Prototype
 
             configText.text = left;
 
-            // 右栏：强化选择
-            string right;
-
-            if (HasOptions)
+            // 右栏：强化选择标题（按钮本体在 Build 里建好，这里只更新文字与显隐）
+            if (enhanceText != null)
             {
-                right = $"<color=#{accent}><b>选一个</b></color>　<color=#{dim}>不选就作废</color>\n\n";
+                enhanceText.text = HasOptions
+                    ? $"<color=#{accent}><b>选一个强化</b></color>　<color=#{dim}>点击按钮立即生效，不选就作废</color>"
+                    : $"<color=#{dim}>强化选择</color>";
+            }
 
-                for (int i = 0; i < options.Count; i++)
+            RefreshChoiceButtons(money);
+
+            hintText.text = HasOptions
+                ? "点击选项按钮生效　·　C / Tab 关闭"
+                : "点击「抽取」按钮　·　C / Tab 关闭";
+        }
+
+        /// <summary>按当前状态刷新三个选项按钮与抽取按钮的显隐/文字/可用性。每帧调用，不建对象。</summary>
+        private void RefreshChoiceButtons(int money)
+        {
+            int count = options.Count;
+
+            for (int i = 0; i < optionButtons.Length; i++)
+            {
+                Button button = optionButtons[i];
+
+                if (button == null)
                 {
-                    right += $"[{i + 1}] <b>{Describe(options[i])}</b>\n\n";
+                    continue;
+                }
+
+                bool show = HasOptions && i < count;
+
+                if (button.gameObject.activeSelf != show)
+                {
+                    button.gameObject.SetActive(show);
+                }
+
+                if (show && optionLabels[i] != null)
+                {
+                    optionLabels[i].text = Describe(options[i]);
                 }
             }
-            else
-            {
-                int cost = loadout.GetRollCost();
-                bool affordable = money >= cost;
 
-                right = $"<color=#{dim}>强化选择</color>\n\n";
-                right += $"[<b>R</b>] 抽取三项强化\n\n";
-                right += $"花费 <color=#{(affordable ? accent : dim)}><b>{cost:N0}</b></color> 金币\n\n";
-                right += $"<color=#{dim}>每次抽取后价格会上涨</color>";
-            }
-
-            if (enhanceText == null)
+            if (rollButton == null)
             {
-                Debug.LogError("[Workbench] 右栏文本没建出来，选项无法显示。请检查 Build 是否被调用。", this);
                 return;
             }
 
-            enhanceText.text = right;
+            bool showRoll = !HasOptions;
 
-            hintText.text = HasOptions
-                ? "1 / 2 / 3 选一个　·　C 关闭"
-                : "R 抽取　·　C 关闭";
+            if (rollButton.gameObject.activeSelf != showRoll)
+            {
+                rollButton.gameObject.SetActive(showRoll);
+            }
+
+            if (!showRoll || rollLabel == null)
+            {
+                return;
+            }
+
+            int cost = loadout.GetRollCost();
+            bool affordable = money >= cost;
+
+            rollLabel.text = affordable
+                ? $"抽取三项强化（{cost:N0} 金币）"
+                : $"金币不足（需要 {cost:N0} 金币）";
+            rollLabel.color = affordable ? new Color(1f, 0.92f, 0.72f, 1f) : dimColor;
+
+            if (rollButton.interactable != affordable)
+            {
+                rollButton.interactable = affordable;
+            }
         }
 
         private string Describe(GrappleUpgradeOption option)
@@ -432,8 +468,40 @@ namespace Yujian.Prototype
                 TextAnchor.UpperLeft);
 
             // 右栏：强化选择
-            enhanceText = CreateText(panel.transform, "Enhance", new Vector2(404f, -354f), new Vector2(-24f, -54f), 16,
+            enhanceText = CreateText(panel.transform, "Enhance", new Vector2(404f, -110f), new Vector2(-24f, -54f), 16,
                 TextAnchor.UpperLeft);
+
+            // 右侧按钮区（2026-12-17）：上三格是三个强化选项，下方一格是抽取
+            GameObject optionsObject = new GameObject("Options", typeof(RectTransform));
+            optionsObject.transform.SetParent(panel.transform, false);
+
+            optionsRoot = optionsObject.GetComponent<RectTransform>();
+            optionsRoot.anchorMin = new Vector2(0f, 1f);
+            optionsRoot.anchorMax = new Vector2(1f, 1f);
+            optionsRoot.pivot = new Vector2(0f, 1f);
+            optionsRoot.offsetMin = new Vector2(404f, -354f);
+            optionsRoot.offsetMax = new Vector2(-24f, -114f);
+
+            const float rowHeight = 66f;
+            const float rowGap = 10f;
+
+            for (int i = 0; i < optionButtons.Length; i++)
+            {
+                int captured = i;
+                float top = -(i * (rowHeight + rowGap));
+
+                optionButtons[i] = CreateChoiceButton(optionsRoot, "Option" + (i + 1),
+                    new Vector2(0f, top - rowHeight), new Vector2(0f, top), optionButtonColor,
+                    () => PickOption(captured), out optionLabels[i]);
+
+                optionButtons[i].gameObject.SetActive(false);
+            }
+
+            rollButton = CreateChoiceButton(optionsRoot, "Roll",
+                new Vector2(0f, -74f), new Vector2(0f, 0f), rollButtonColor,
+                () => RollUpgrade(), out rollLabel);
+            rollLabel.fontSize = 20;
+            rollLabel.alignment = TextAnchor.MiddleCenter;
 
             // 底栏
             hintText = CreateText(panel.transform, "Hint", new Vector2(24f, 12f), new Vector2(-24f, 42f), 14,
@@ -443,6 +511,68 @@ namespace Yujian.Prototype
             canvasObject.SetActive(false);
 
             Debug.Log("[Workbench] 强化面板已构建（Header / Config / Enhance / Hint 四块文本）。", this);
+        }
+
+        /// <summary>
+        /// 建一个可点击的按钮：圆角底图（RuntimeUISprite）+ 左侧文字。
+        /// 按钮的 Image 开 raycastTarget，里面的 Text 关掉——点文字时射线穿透到按钮本体。
+        /// </summary>
+        private Button CreateChoiceButton(Transform parent, string name, Vector2 offsetMin, Vector2 offsetMax,
+            Color baseColor, UnityAction onClick, out Text label)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+
+            RectTransform rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+
+            Image image = go.GetComponent<Image>();
+            image.sprite = RuntimeUISprite.RoundedPanel;
+            image.type = Image.Type.Sliced;
+            image.color = baseColor;
+            image.raycastTarget = true;
+
+            Button button = go.GetComponent<Button>();
+            button.targetGraphic = image;
+
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1f, 0.95f, 0.84f, 1f);
+            colors.pressedColor = new Color(0.82f, 0.78f, 0.68f, 1f);
+            colors.selectedColor = Color.white;
+            colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.55f);
+            colors.fadeDuration = 0.08f;
+            button.colors = colors;
+
+            GameObject labelObject = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            labelObject.transform.SetParent(go.transform, false);
+
+            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = new Vector2(16f, 6f);
+            labelRect.offsetMax = new Vector2(-16f, -6f);
+
+            label = labelObject.GetComponent<Text>();
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = 18;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = Color.white;
+            label.raycastTarget = false;
+            label.supportRichText = true;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+
+            if (onClick != null)
+            {
+                button.onClick.AddListener(onClick);
+            }
+
+            return button;
         }
 
         private static Text CreateText(Transform parent, string name, Vector2 offsetMin, Vector2 offsetMax,

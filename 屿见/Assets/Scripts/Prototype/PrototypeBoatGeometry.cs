@@ -40,6 +40,12 @@ namespace Yujian.Prototype
             return !(hasNegative && hasPositive);
         }
 
+        /// <summary>点是否在圆内（含边界）。圆形渔网的捕获判定用。</summary>
+        public static bool IsInsideCircle(Vector2 p, Vector2 center, float radius)
+        {
+            return (p - center).sqrMagnitude <= radius * radius;
+        }
+
         private static float Cross(Vector2 p1, Vector2 p2, Vector2 p3)
         {
             return (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);

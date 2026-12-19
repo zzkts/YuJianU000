@@ -4564,7 +4564,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 393057554}
         m_TargetAssemblyTypeName: Yujian.UI.BottomNavUI, Assembly-CSharp
         m_MethodName: ShowMiningArea
         m_Mode: 0
@@ -5482,6 +5482,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 393057553}
+  - component: {fileID: 393057554}
   m_Layer: 0
   m_Name: BottomNav
   m_TagString: Untagged
@@ -5510,6 +5511,28 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: -475}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &393057554
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 393057552}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f7f496fc9f2bb2449a28c6fde934cee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.UI.BottomNavUI
+  areas: {fileID: 1851669748}
+  levelManager: {fileID: 1851669753}
+  miningButton: {fileID: 362249775}
+  buildingButton: {fileID: 1504536193}
+  placeButtonsOnSides: 1
+  sidePadding: {x: 24, y: 0}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
+  activeColor: {r: 1, g: 0.84, b: 0.42, a: 1}
+  logNavFlow: 1
+  navCanvasSortingOrder: 200
 --- !u!1 &395888605
 GameObject:
   m_ObjectHideFlags: 0
@@ -5668,6 +5691,51 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 399365055}
   m_CullTransparentMesh: 1
+--- !u!1 &406002451
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 406002453}
+  - component: {fileID: 406002452}
+  m_Layer: 0
+  m_Name: PrototypeGrowthMode
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &406002452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 406002451}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ce12359b8aa7b840860a445c259691c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.Prototype.PrototypeGrowthMode
+  currentMode: 0
+--- !u!4 &406002453
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 406002451}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &408948613
 GameObject:
   m_ObjectHideFlags: 0
@@ -8113,6 +8181,13 @@ MonoBehaviour:
     anchoredPosition: {x: 0, y: -70}
     sizeDelta: {x: 800, y: 60}
     anchor: 1
+  growthHint:
+    content: 
+    fontSize: 24
+    color: {r: 1, g: 0.86, b: 0.42, a: 1}
+    anchoredPosition: {x: 0, y: -132}
+    sizeDelta: {x: 920, y: 44}
+    anchor: 1
   gaugeOffset: {x: 0, y: -190}
   gaugeSize: {x: 520, y: 28}
   gaugeBackColor: {r: 0, g: 0, b: 0, a: 0.55}
@@ -8209,6 +8284,7 @@ MonoBehaviour:
   minElevationDegrees: 4
   maxElevationDegrees: 60
   maxFlightSeconds: 4
+  circleRadius: 5
   minArea: 0.5
   retractIndex: 0.9
   retractBaseSpeed: 10
@@ -8249,10 +8325,13 @@ MonoBehaviour:
   minTurnSpeedPerSecond: 45
   clockwiseDeadZoneDegrees: 3
   damagePerRevolution: 50
+  wheelDegreesPerNotch: 30
+  wheelRawPerNotch: 120
   reelMetersPerStep: 0.5
   loadout: {fileID: 0}
   bulletTimeSeconds: 0.5
   bulletTimeMoveScale: 0.2
+  wheelRetractHoldSeconds: 0.2
 --- !u!114 &583751383
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8314,8 +8393,9 @@ MonoBehaviour:
   viewCamera: {fileID: 0}
   duration: 0.5
   rampSeconds: 0.25
-  slowTimeScale: 0.5
-  zoomMagnification: 1.26
+  slowTimeScale: 0.25
+  zoomInPlaceOnly: 1
+  zoomMagnification: 1.06
   focusMoveRatio: 0.22
   heroOrbitDegrees: 22
   focusLookStrength: 0.838
@@ -8324,14 +8404,14 @@ MonoBehaviour:
   particleSpeed: 3.5
   particleSize: 0.16
   particleColor: {r: 1, g: 1, b: 1, a: 1}
-  killMagnification: 4
-  killPushRatio: 0.5
+  killMagnification: 2
+  killPushRatio: 0.2
   killOrbitDegrees: 34
   killFocusLookStrength: 1
   killParticleCount: 90
   killParticleSpeed: 5.5
   killSlowTimeScale: 0.18
-  killDuration: 1.4
+  killDuration: 0.6
   logFlow: 0
 --- !u!1 &588071604
 GameObject:
@@ -20238,7 +20318,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 393057554}
         m_TargetAssemblyTypeName: Yujian.UI.BottomNavUI, Assembly-CSharp
         m_MethodName: ShowBuildingArea
         m_Mode: 0
@@ -26067,6 +26147,7 @@ GameObject:
   - component: {fileID: 2037839265}
   - component: {fileID: 2037839267}
   - component: {fileID: 2037839268}
+  - component: {fileID: 2037839269}
   m_Layer: 0
   m_Name: SaveSystem
   m_TagString: Untagged
@@ -26127,6 +26208,7 @@ MonoBehaviour:
   - {fileID: 2037839263}
   - {fileID: 2037839267}
   - {fileID: 2037839268}
+  - {fileID: 2037839269}
   loadOnStart: 1
   saveOnQuit: 1
   saveOnFocusLost: 1
@@ -26271,6 +26353,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.GarbageBagSaveParticipant
   bag: {fileID: 573473452}
   overflow: {fileID: 0}
+--- !u!114 &2037839269
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037839255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04659062260399be071e745660647ac5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.BoatGrowthSaveParticipant
 --- !u!1 &2045383791
 GameObject:
   m_ObjectHideFlags: 0
@@ -28047,3 +28141,4 @@ SceneRoots:
   - {fileID: 689383738}
   - {fileID: 1071764533}
   - {fileID: 781408508}
+  - {fileID: 406002453}

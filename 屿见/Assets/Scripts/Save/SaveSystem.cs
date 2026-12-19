@@ -223,6 +223,12 @@ namespace Yujian.Save
         /// </summary>
         public bool Save()
         {
+            if (loadFailed)
+            {
+                Debug.LogWarning("[存档] 启动读档失败，跳过保存以免覆盖原始存档。");
+                return false;
+            }
+
             if (Instance != this)
             {
                 Debug.LogWarning("[SaveSystem] 本实例不是当前存档系统，忽略保存请求。", this);

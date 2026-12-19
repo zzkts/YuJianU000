@@ -1,26 +1,12 @@
 {
   "kind": "sfx",
   "name": "sfx_hook_hit",
+  "generator": "Docs/Audio/gen_hook_sfx.py",
   "sampleRate": 44100,
-  "seed": 20260927,
-  "style": null,
-  "mood": null,
-  "tempo": null,
-  "key": "A",
-  "scale": null,
-  "bars": 16,
-  "timeSignature": [
-    4,
-    4
-  ],
+  "seed": 20261217,
   "loop": false,
-  "density": null,
-  "reverb": null,
-  "swing": null,
-  "saturation": 1.0,
-  "motif": null,
-  "properties": {},
-  "preset": "hit",
-  "duration": 0.22,
-  "gain": 1.0
+  "duration": 0.3,
+  "channels": 2,
+  "peakDbfs": -1.0,
+  "design": "钩尖金属点（2480Hz 非谐 + 4ms 高频咔）在前，16ms 后钩身落座，绳子吃力垫在下面"
 }

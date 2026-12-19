@@ -104,7 +104,17 @@ namespace Yujian.Prototype
                 selfCollider.enabled = false;
             }
 
-            Destroy(gameObject, 0.15f);
+            // EditMode 测试里没有帧循环：Destroy(obj, delay) 会抛「Destroy may not be called from edit mode」
+            // 并留下泄漏；编辑器下直接 DestroyImmediate（玩家点击/运行时仍是延迟销毁，保证动画来得及播完）。
+            if (Application.isPlaying)
+            {
+                Destroy(gameObject, 0.15f);
+            }
+            else
+            {
+                DestroyImmediate(gameObject);
+            }
+
             return true;
         }
 

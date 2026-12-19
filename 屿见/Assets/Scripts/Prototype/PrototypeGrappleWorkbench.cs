@@ -92,13 +92,16 @@ namespace Yujian.Prototype
                 return;
             }
 
-            Ray ray = camera.ScreenPointToRay(Mouse.current.position.ReadValue());
+            Vector2 pointerPosition = Mouse.current.position.ReadValue();
+            Ray ray = camera.ScreenPointToRay(pointerPosition);
             bool nowHovered = Physics.Raycast(ray, out RaycastHit hit, maxRayDistance)
                               && hit.collider.transform.IsChildOf(transform);
 
             SetHovered(nowHovered);
 
-            if (nowHovered && Mouse.current.leftButton.wasPressedThisFrame)
+            // 指针压在面板按钮上时不算点工作间：否则点「选项」的同时会把工作间再点开一次
+            if (nowHovered && Mouse.current.leftButton.wasPressedThisFrame &&
+                !PointerOverUI.IsOver(pointerPosition))
             {
                 OpenWorkbench();
             }

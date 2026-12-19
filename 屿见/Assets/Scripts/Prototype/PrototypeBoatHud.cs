@@ -75,6 +75,17 @@ namespace Yujian.Prototype
             anchor = TextAnchor.UpperCenter,
         };
 
+        [Header("出海成长提示（顶部状态下方）")]
+        public HudTextStyle growthHint = new HudTextStyle
+        {
+            content = string.Empty,
+            fontSize = 24,
+            color = new Color(1f, 0.86f, 0.42f, 1f),
+            anchoredPosition = new Vector2(0f, -132f),
+            sizeDelta = new Vector2(920f, 44f),
+            anchor = TextAnchor.UpperCenter,
+        };
+
         [Header("攻击槽")]
         [Tooltip("底板相对屏幕中心的偏移（负值 = 往下）")]
         public Vector2 gaugeOffset = new Vector2(0f, -190f);
@@ -166,7 +177,7 @@ namespace Yujian.Prototype
         [Header("操作说明（底部）")]
         public HudTextStyle controls = new HudTextStyle
         {
-            content = "WASD 开船（AD 左右平移）   ·   鼠标 转向   ·   左键 钩爪   ·   逆时针拖鼠标 转摇杆   ·   右键 抛渔网   ·   Esc 解锁鼠标",
+            content = "WASD 开船（AD 左右平移）   ·   鼠标 转向   ·   左键 钩爪   ·   滚轮向下 回收（向上回退）   ·   右键 抛渔网   ·   Esc 解锁鼠标",
             fontSize = 22,
             color = new Color(1f, 1f, 1f, 0.55f),
             anchoredPosition = new Vector2(0f, 90f),
@@ -179,6 +190,7 @@ namespace Yujian.Prototype
 
         private Text promptText;
         private Text stateText;
+        private Text growthHintText;
         private Text damageText;
         private Text ropeText;
         private Text trashText;
@@ -304,6 +316,10 @@ namespace Yujian.Prototype
             stateText = CreateText(root, "State", state);
             PlaceFromStyle(stateText.rectTransform, state);
 
+            // 出海成长提示（顶部状态下方）
+            growthHintText = CreateText(root, "GrowthHint", growthHint);
+            PlaceFromStyle(growthHintText.rectTransform, growthHint);
+
             // 攻击槽：底板 + 填充
             Image gaugeBack = CreateImage(root, "GaugeBack", gaugeBackColor);
             PlaceCentered(gaugeBack.rectTransform, gaugeOffset, gaugeSize);
@@ -381,6 +397,17 @@ namespace Yujian.Prototype
             {
                 stateText.text = message;
             }
+        }
+
+        /// <summary>出海成长提示行（顶部状态下方）。传入空串即隐藏。</summary>
+        public void SetGrowthHint(string message)
+        {
+            if (growthHintText == null)
+            {
+                return;
+            }
+
+            growthHintText.text = message ?? string.Empty;
         }
 
         /// <summary>攻击槽填充。ratio 0~1。</summary>

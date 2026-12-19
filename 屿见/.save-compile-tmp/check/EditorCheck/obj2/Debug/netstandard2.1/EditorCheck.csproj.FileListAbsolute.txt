@@ -1,0 +1,9 @@
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\bin2\AssemblyCSharpEditorCheck.deps.json
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\bin2\AssemblyCSharpEditorCheck.dll
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\bin2\AssemblyCSharpEditorCheck.pdb
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\obj2\Debug\netstandard2.1\EditorCheck.csproj.AssemblyReference.cache
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\obj2\Debug\netstandard2.1\EditorCheck.GeneratedMSBuildEditorConfig.editorconfig
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\obj2\Debug\netstandard2.1\EditorCheck.csproj.CoreCompileInputs.cache
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\obj2\Debug\netstandard2.1\EditorCheck.sourcelink.json
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\obj2\Debug\netstandard2.1\AssemblyCSharpEditorCheck.dll
+D:\Unity stuff\YuJianU0001\屿见\.save-compile-tmp\check\EditorCheck\obj2\Debug\netstandard2.1\AssemblyCSharpEditorCheck.pdb

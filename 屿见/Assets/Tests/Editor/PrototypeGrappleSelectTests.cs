@@ -330,22 +330,59 @@ namespace Yujian.Tests
         }
 
         [Test]
-        public void Window_Roll_WritesThreeOptionLines()
+        public void Window_Roll_ShowsThreeOptionButtons_AndHidesRollButton()
         {
             PrototypeGrappleSelectWindow window = CreateWindow();
             window.Toggle();
 
-            string before = TextOf(window.gameObject, "Enhance");
-            StringAssert.Contains("抽取", before, "未抽选时应显示抽取提示");
+            Transform options = window.transform.Find("GrappleSelectCanvas/Panel/Options");
+            Assert.IsNotNull(options, "右栏应有按钮容器 Options");
+
+            Button roll = options.Find("Roll").GetComponent<Button>();
+            Assert.IsNotNull(roll, "没选项时应显示「抽取」按钮");
+            Assert.IsTrue(roll.gameObject.activeSelf, "未抽选时抽取按钮应可见");
+            StringAssert.Contains("抽取", roll.GetComponentInChildren<Text>(true).text, "抽取按钮应写清操作");
 
             Assert.IsTrue(window.RollUpgrade());
 
-            string after = TextOf(window.gameObject, "Enhance");
+            for (int i = 1; i <= 3; i++)
+            {
+                Transform row = options.Find("Option" + i);
+                Assert.IsNotNull(row, "抽完应出现第 " + i + " 个选项按钮");
+                Assert.IsTrue(row.gameObject.activeSelf, "第 " + i + " 个选项按钮应可见");
 
-            StringAssert.Contains("[1]", after, "抽完应列出第 1 项");
-            StringAssert.Contains("[2]", after, "抽完应列出第 2 项");
-            StringAssert.Contains("[3]", after, "抽完应列出第 3 项");
-            StringAssert.DoesNotContain("抽取三项强化", after, "抽完不该还显示抽取按钮");
+                Text label = row.GetComponentInChildren<Text>(true);
+                Assert.IsNotNull(label);
+                Assert.IsNotEmpty(label.text, "第 " + i + " 个选项按钮应有描述文字");
+
+                Image image = row.GetComponent<Image>();
+                Assert.IsNotNull(image);
+                Assert.IsTrue(image.raycastTarget, "选项按钮的底图必须接收射线，否则鼠标点不到");
+            }
+
+            Assert.IsFalse(roll.gameObject.activeSelf, "抽完不该还显示抽取按钮（避免重复扣钱）");
+        }
+
+        [Test]
+        public void Window_OptionButton_Click_AppliesUpgrade()
+        {
+            PrototypeGrappleSelectWindow window = CreateWindow();
+            window.Toggle();
+            Assert.IsTrue(window.RollUpgrade());
+
+            GrappleUpgradeOption first = window.PendingOptions[0];
+
+            Button optionButton = window.transform
+                .Find("GrappleSelectCanvas/Panel/Options/Option1")
+                .GetComponent<Button>();
+
+            Assert.AreEqual(0, optionButton.onClick.GetPersistentEventCount(),
+                "这里是运行时 AddListener，持久化调用应为 0");
+
+            optionButton.onClick.Invoke();
+
+            Assert.AreEqual(0, window.PendingOptions.Count, "点选项按钮后应清空选项（已生效）");
+            Assert.IsFalse(optionButton.gameObject.activeSelf, "选完后选项按钮应收起");
         }
 
         private static string TextOf(GameObject owner, string name)

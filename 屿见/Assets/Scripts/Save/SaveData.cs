@@ -21,8 +21,9 @@ namespace Yujian.Save
         /// v2 起文件带 <see cref="checksum"/>，读取时校验完整性。
         /// v3 移除了原料颜色：库存按原料合并，建筑楼层改存材料 ID。
         /// v4 拆分垃圾 / 金币：新增 <see cref="garbage"/> 与回收站队列 <see cref="recycling"/>。
+        /// v5 新增出海永久强化 <see cref="boatGrowth"/>（方案 B，2026-12-17）。
         /// </summary>
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
 
         /// <summary>
         /// 存档结构版本。**默认 0 表示未知**，不能默认成 CurrentVersion——
@@ -85,6 +86,12 @@ namespace Yujian.Save
         /// 由 BlueprintSaveParticipant 写入 / 退款。
         /// </summary>
         public List<MaterialSave> blueprintRefund = new List<MaterialSave>();
+
+        /// <summary>
+        /// 出海永久强化（方案 B，v5 新增）。旧存档没有该字段时为空列表，
+        /// 按「没有任何永久强化」处理，不报错。
+        /// </summary>
+        public BoatGrowthSave boatGrowth = new BoatGrowthSave();
 
         /// <summary>
         /// 把可能为 null 的集合补成空集合。JsonUtility 对缺失字段的处理不够直观，
@@ -160,6 +167,16 @@ namespace Yujian.Save
             if (blueprintRefund == null)
             {
                 blueprintRefund = new List<MaterialSave>();
+            }
+
+            if (boatGrowth == null)
+            {
+                boatGrowth = new BoatGrowthSave();
+            }
+
+            if (boatGrowth.entries == null)
+            {
+                boatGrowth.entries = new List<BoatGrowthEntry>();
             }
 
             for (int i = 0; i < buildings.Count; i++)
@@ -290,5 +307,20 @@ namespace Yujian.Save
     {
         public int totalCollected;
         public List<int> unlockedIndices = new List<int>();
+    }
+
+    /// <summary>出海永久强化存档（方案 B，v5 新增）。entries 为空 = 没有任何永久强化。</summary>
+    [Serializable]
+    public class BoatGrowthSave
+    {
+        public List<BoatGrowthEntry> entries = new List<BoatGrowthEntry>();
+    }
+
+    /// <summary>一条永久强化：稳定字符串 ID（如 hook_hold_time）+ 层数。不要用枚举下标。</summary>
+    [Serializable]
+    public class BoatGrowthEntry
+    {
+        public string id;
+        public int level;
     }
 }

@@ -145,8 +145,9 @@ namespace Yujian.Prototype
             // 转向先算，因为相机要跟着吃同一个增量：
             // 坦克式下 A/D 改变船头，如果相机不跟，玩家在第一人称里根本看不见「船转了」，
             // 只会觉得按 W 之后莫名其妙走到别处去了。
+            // 船体转向吃出海成长加成（「转向 +20%」）；相机 lookYaw 仍按原速跟船，避免画面灵敏度被放大
             float turnDelta = turnInput * turnSpeedDegrees * deltaTime;
-            boatYaw += turnDelta;
+            boatYaw += turnDelta * PrototypeGrowthModifiers.BoatTurnScale;
 
             // 锁定视角时相机自己盯着目标，不跟船头转（否则会一边转一边追，画面打摆）
             if (lookLockTarget == null)
@@ -162,7 +163,7 @@ namespace Yujian.Prototype
             float reverseScale = forwardInput < 0f ? reverseSpeedScale : 1f;
 
             // 坦克式：只有沿船头的前进/后退，没有横向平移
-            inputVelocity = boat.forward * (forwardInput * forwardSpeed * reverseScale * scale);
+            inputVelocity = boat.forward * (forwardInput * forwardSpeed * PrototypeGrowthModifiers.BoatSpeedScale * reverseScale * scale);
 
             netVelocity = inputVelocity + ComputePullVelocity();
 
@@ -211,6 +212,13 @@ namespace Yujian.Prototype
         /// </summary>
         private void ReadLook(float deltaTime)
         {
+            // 出海成长的三选一 / 工作台面板打开时，鼠标属于界面：
+            // 不响应 Esc 切光标锁，也不读鼠标位移转视角（否则点面板时画面会跟着甩）
+            if (RunBuffPanel.IsOpen || BoatWorkbenchUI.IsOpen)
+            {
+                return;
+            }
+
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 SetCursorLocked(!cursorLocked);
@@ -281,7 +289,7 @@ namespace Yujian.Prototype
 
             if (target != null)
             {
-                onPrompt?.Invoke("钩住了 —— 逆时针拖动鼠标转摇杆");
+                onPrompt?.Invoke("钩住了 —— 向下滚轮回收");
             }
         }
 
@@ -312,6 +320,17 @@ namespace Yujian.Prototype
         /// </summary>
         private void ReadInputs(out float forwardInput, out float turnInput, out float speed01)
         {
+            // 出海成长的三选一 / 工作台面板打开时冻结驾驶输入：
+            // 玩家在点选项，WASD / 手柄不能同时把船开走
+            if (RunBuffPanel.IsOpen || BoatWorkbenchUI.IsOpen)
+            {
+                forwardInput = 0f;
+                turnInput = 0f;
+                MoveInput = Vector2.zero;
+                speed01 = 0f;
+                return;
+            }
+
             float forward = 0f;
             float turn = 0f;
 

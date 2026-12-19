@@ -6,6 +6,7 @@ using Yujian.Building;
 using Yujian.Building.Recycling;
 using Yujian.Mining;
 using Yujian.Player;
+using Yujian.Prototype;
 using Yujian.Save;
 using Yujian.Shop;
 
@@ -524,6 +525,24 @@ namespace Yujian.EditorTools
             {
                 EditorUtility.SetDirty(bag);
                 Debug.Log("[存档配置] 关卡暂存垃圾随「垃圾背包存档」一起存，无需额外参与者。");
+            }
+
+            // 2026-12-17：出海永久强化（方案 B，v5）。
+            // 参与者只读写 BoatGrowth 的静态状态，不需要场景引用；
+            // 只有场景里挂了 PrototypeGrowthMode（出海成长开关）才接，旧场景不多塞参与者。
+            PrototypeGrowthMode growthMode = Object.FindFirstObjectByType<PrototypeGrowthMode>(
+                FindObjectsInactive.Include);
+
+            if (growthMode != null)
+            {
+                BoatGrowthSaveParticipant growthParticipant =
+                    EnsureComponent<BoatGrowthSaveParticipant>(host);
+                required.Add(growthParticipant);
+                EditorUtility.SetDirty(growthParticipant);
+            }
+            else
+            {
+                Debug.Log("[存档配置] 场景里没有 PrototypeGrowthMode，跳过出海强化存档。");
             }
 
             if (required.Count > 0)

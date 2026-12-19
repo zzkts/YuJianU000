@@ -11,7 +11,7 @@ namespace Yujian.Prototype
     ///   左键抛钩（不需要瞄准，按下就飞）→ 路上碰到聚合体才咬上
     ///   → 没碰到就原路收回
     ///   → 咬上立刻掉 80 血，并锁定视角（由操控层执行）
-    ///   → **逆时针拖动鼠标转摇杆**：每转 30° 加一次攻击槽，每转满一圈（360°）对聚合体造成 50 伤害
+    ///   → **向下滚轮回收**：每转 30° 加一次攻击槽，每转满一圈（360°）对聚合体造成 50 伤害
     ///   → 顺时针拖则扣槽
     ///   → 攻击槽自己持续衰减，掉到 0 就脱钩；充满则给对方一记重击（450）
     ///
@@ -103,6 +103,13 @@ namespace Yujian.Prototype
                  "否则玩家只是在等槽满")]
         [SerializeField, Min(0f)] private float damagePerRevolution = 50f;
 
+        [Header("滚轮回收（2026-12-17 取代画圈拖拽）")]
+        [Tooltip("鼠标滚轮每滚一格等效转动的角度。默认 30° = 一结算步；12 格 = 一圈（触发一次转动伤害）")]
+        [SerializeField, Min(1f)] private float wheelDegreesPerNotch = 30f;
+
+        [Tooltip("一次滚轮事件算一格的原始值阈值：Windows 一格报 120，部分平台报 1；小于 10 按 1 处理")]
+        [SerializeField, Min(1f)] private float wheelRawPerNotch = 120f;
+
         [Header("脱钩收绳")]
         [Tooltip("攻击槽耗尽后，逆时针每结算一次收回多少米。距离 25 米约需 1.7 圈")]
         [SerializeField, Min(0.1f)] private float reelMetersPerStep = 0.5f;
@@ -180,6 +187,22 @@ namespace Yujian.Prototype
 
         /// <summary>上一帧的鼠标位移向量，用来算「这一帧相对上一帧转了多少度」。</summary>
         private Vector2 previousMouseDelta;
+
+        /// <summary>滚轮不足一格的余量（归一成「格」后的小数部分）。</summary>
+        private float wheelNotchRemainder;
+
+        /// <summary>
+        /// 向下滚轮后回收循环音的保持窗口（真实秒）。向下滚刷新并保持响，
+        /// 停滚 / 向上滚归零后由 Tick 淡出。用真实时间计时，子弹时间也能照常淡出。
+        /// 调小更跟手；太小的话连续慢滚会在两格之间断音。
+        /// </summary>
+        [Header("钩爪回收音响应")]
+        [Tooltip("停滚后回收音还保持多久（秒）。越小越跟手，太小连续慢滚会断音")]
+        [SerializeField, Range(0.05f, 1f)] private float wheelRetractHoldSeconds = 0.2f;
+        private float wheelRetractHold;
+
+        /// <summary>脱钩那一刻钩头到枪口的距离：收绳阶段向上滚（放绳）不能超过它。</summary>
+        private float reelOutLimit;
 
         /// <summary>
         /// 累计旋转角度（逆时针为正，不归一化，可无限增长）。
@@ -402,6 +425,9 @@ namespace Yujian.Prototype
             state = State.Flying;
             pendingDegrees = 0f;
             revolutionAccumulator = 0f;
+            wheelNotchRemainder = 0f;
+            wheelRetractHold = 0f;   // 新的一钩：上一轮滚轮保持窗口作废
+            RefreshRetractAudio();
 
             hud.SetPrompt("钩爪飞出去了…");
             hud.SetState("抛钩");
@@ -705,7 +731,7 @@ namespace Yujian.Prototype
             }
 
             PlayHookHit();
-            hud.SetPrompt("钩住了！逆时针拖动鼠标转摇杆");
+            hud.SetPrompt("钩住了！向下滚轮回收（向上回退）");
             hud.SetState("拉锯中");
         }
 
@@ -757,10 +783,16 @@ namespace Yujian.Prototype
 
             target = null;
             state = State.Idle;
+
+            // 退出战斗时把回收循环一并掐掉：Tick 不再跑，不能指望它来关
+            ResolveAudio()?.SetHookRetract(false);
             pendingDegrees = 0f;
             smashedThisAttack = false;
             revolutionAccumulator = 0f;
             previousMouseDelta = Vector2.zero;
+            wheelNotchRemainder = 0f;
+            wheelRetractHold = 0f;
+            reelOutLimit = 0f;
             crankAngleDegrees = 0f;
             successFovKick = 0f;
             revolutionFovKick = 0f;
@@ -799,6 +831,72 @@ namespace Yujian.Prototype
         /// 想不晕只能直接不吃输入。这是给「攻击结束后的那 1 秒」用的。
         /// </summary>
         public static bool SuppressMouseTurn { get; set; }
+
+        /// <summary>
+        /// 鼠标滚轮输入（2026-12-17）：**取代画圈拖拽**驱动摇杆/收绳。
+        ///
+        /// 方向约定（用户要求）：**向下滚 = 回收**，等效于原来的逆时针拖拽（涨槽 / 收绳 / 转杆正转）；
+        /// **向上滚 = 相反方向**，等效于顺时针拖拽（扣槽 / 放绳）。
+        /// 原来的鼠标位移画圈不再驱动摇杆——鼠标专心瞄准，滚轮专职回收，两件事不再抢同一只手。
+        /// </summary>
+        /// <param name="scroll">Mouse.current.scroll.ReadValue()：y 向上为正、向下为负。</param>
+        public void ApplyWheelScroll(Vector2 scroll)
+        {
+            if (SuppressMouseTurn)
+            {
+                return;
+            }
+
+            if (scroll.y == 0f)
+            {
+                return;
+            }
+
+            if (state != State.Tension && state != State.Reeling && !HasEngagedExtras())
+            {
+                wheelNotchRemainder = 0f;
+                return;
+            }
+
+            // 归一成「格」：Windows 滚一格报 ±120，有些平台报 ±1。
+            // 用 10 当分界：120 明显大于它，1 明显小于它。
+            float unit = Mathf.Abs(scroll.y) >= 10f ? wheelRawPerNotch : 1f;
+            wheelNotchRemainder += scroll.y / unit;
+
+            int notches = (int)wheelNotchRemainder;   // 向零取整：不足一格不触发
+            if (notches == 0)
+            {
+                return;
+            }
+
+            wheelNotchRemainder -= notches;
+
+            float degrees = Mathf.Abs(notches) * wheelDegreesPerNotch;
+            bool reelingIn = notches < 0;   // 向下滚（y<0）= 回收
+
+            // 回收循环音（2026-12-17）：只有向下滚才起播并刷新保持窗口；
+            // 向上滚立刻清窗口 → 由 Tick 淡出，向上滑不触发回收音。
+            wheelRetractHold = reelingIn ? wheelRetractHoldSeconds : 0f;
+            RefreshRetractAudio();
+
+            // 转杆视觉跟同一个来源：向下滚角度正涨，向上滚回退
+            crankAngleDegrees += reelingIn ? degrees : -degrees;
+
+            if (state == State.Reeling)
+            {
+                ReelBy(reelingIn ? degrees : -degrees);
+                return;
+            }
+
+            if (reelingIn)
+            {
+                OnCounterClockwise(degrees);
+            }
+            else
+            {
+                OnClockwise(degrees);
+            }
+        }
 
         public void ApplyMouseTurn(Vector2 mouseDelta, float deltaTime)
         {
@@ -992,7 +1090,7 @@ namespace Yujian.Prototype
             if (hud != null)
             {
                 hud.SetGauge(Gauge01, new Color(1f, 0.42f, 0.38f));
-                hud.SetPrompt("转反了！逆时针转回来");
+                hud.SetPrompt("滚反了！向下滚轮拉回来");
             }
 
             if (target == null || target.Stamina01 <= 0f)
@@ -1012,9 +1110,13 @@ namespace Yujian.Prototype
                 return;
             }
 
-            // 攻击型：每圈伤害 × 等级倍率（1.05^(L-1)）
+            // 攻击型：每圈伤害 ×（1 + 等级加成 + 出海成长加成）
+            // 设计稿 B5：两条加成按加法叠加，不是互相相乘。
+            // 成长关闭时 RevolutionDamageScale == 1 → growthBonus == 0，结果与旧版一致。
             float multiplier = loadout != null ? loadout.GetStrikeDamageMultiplier() : 1f;
-            int damage = Mathf.RoundToInt(damagePerRevolution * multiplier);
+            float loadoutBonus = multiplier - 1f;
+            float growthBonus = PrototypeGrowthModifiers.RevolutionDamageScale - 1f;
+            int damage = Mathf.RoundToInt(damagePerRevolution * (1f + loadoutBonus + growthBonus));
 
             // 所有咬住的目标各吃一次（主目标 + 附加钩爪的目标，已去重）
             List<PrototypeBoatEnemy> engaged = CollectEngagedTargets();
@@ -1058,6 +1160,8 @@ namespace Yujian.Prototype
             state = State.Reeling;
             pendingDegrees = 0f;
             revolutionAccumulator = 0f;
+            wheelNotchRemainder = 0f;
+            reelOutLimit = hookHead != null ? Vector3.Distance(Muzzle(), hookHead.transform.position) : 0f;
 
             if (rope != null)
             {
@@ -1073,13 +1177,22 @@ namespace Yujian.Prototype
 
         private void ReelIn(float degrees)
         {
+            ReelBy(degrees);
+        }
+
+        /// <summary>
+        /// 收绳/放绳：正数 = 向枪口拉回（向下滚轮 / 旧逆时针），负数 = 往回放（向上滚轮 / 旧顺时针）。
+        /// 放绳不超过脱钩那一刻的绳长（<see cref="reelOutLimit"/>），否则钩子会越放越远。
+        /// </summary>
+        private void ReelBy(float signedDegrees)
+        {
             if (hookHead == null || viewCamera == null)
             {
                 Finish(false, "钩爪丢失");
                 return;
             }
 
-            int steps = Mathf.FloorToInt(degrees / Mathf.Max(1f, gaugeDegreesPerStep));
+            int steps = Mathf.FloorToInt(Mathf.Abs(signedDegrees) / Mathf.Max(1f, gaugeDegreesPerStep));
 
             if (steps <= 0)
             {
@@ -1091,27 +1204,46 @@ namespace Yujian.Prototype
             Vector3 toMuzzle = muzzle - position;
             float distance = toMuzzle.magnitude;
 
-            if (distance <= 0.001f)
+            if (signedDegrees > 0f)
             {
-                Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
-                return;
+                if (distance <= 0.001f)
+                {
+                    Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
+                    return;
+                }
+
+                float pull = steps * reelMetersPerStep;
+
+                if (distance <= pull)
+                {
+                    Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
+                    return;
+                }
+
+                hookHead.transform.position = position + toMuzzle.normalized * pull;
+                distance -= pull;
+            }
+            else
+            {
+                // 向上滚 = 放绳：沿原路送回，上限 = 脱钩时的绳长
+                float push = steps * reelMetersPerStep;
+                float limit = Mathf.Max(distance, reelOutLimit);
+                float nextDistance = Mathf.Min(limit, distance + push);
+
+                if (toMuzzle.sqrMagnitude > 0.000001f)
+                {
+                    hookHead.transform.position = muzzle - toMuzzle.normalized * nextDistance;
+                }
+
+                distance = nextDistance;
             }
 
-            float pull = steps * reelMetersPerStep;
-
-            if (distance <= pull)
-            {
-                Finish(smashedThisAttack, smashedThisAttack ? "重击命中！钩爪收回" : "钩爪已收回（左键重新抛）");
-                return;
-            }
-
-            hookHead.transform.position = position + toMuzzle.normalized * pull;
             DrawRope();
 
             if (hud != null)
             {
-                hud.SetPrompt($"收绳中… 还剩 {Mathf.Max(0f, distance - pull):0.0} 米（继续逆时针）");
-                hud.SetRopeInfo(Mathf.Max(0f, distance - pull));
+                hud.SetPrompt($"收绳中… 还剩 {Mathf.Max(0f, distance):0.0} 米（滚轮向下收回 / 向上放回）");
+                hud.SetRopeInfo(Mathf.Max(0f, distance));
             }
         }
 
@@ -1125,6 +1257,19 @@ namespace Yujian.Prototype
             }
             UpdateTrajectoryPreview();
             TickExtras(deltaTime);
+
+            // 回收循环音（2026-12-17）：两个来源——
+            //   1) 自动收回（没打中/落水/子弹时间结束）：整段 Retracting 都响，保持原样；
+            //   2) 滚轮向下：ApplyWheelScroll 里把保持窗口刷满，停滚后自然淡出。
+            // 注意「收绳 Reeling」不再无条件响：那一阶段向上滚是放绳，必须静音。
+            // 每帧传同一个值只做比较，不会重启动（起停由 PrototypeBoatAudio 按翻转处理）。
+            if (wheelRetractHold > 0f)
+            {
+                wheelRetractHold = Mathf.Max(0f,
+                    wheelRetractHold - Mathf.Max(deltaTime, Time.unscaledDeltaTime));
+            }
+
+            RefreshRetractAudio();
 
             // 槽满就炸，**不等下一次转圈输入**。
             // 玩家看到槽满通常会停手（甚至以为已经打完了），而原来只在 OnCounterClockwise 里判定，
@@ -1186,7 +1331,8 @@ namespace Yujian.Prototype
             }
 
             // 耐力在敌人身上：拉锯期间由敌人自己掉，掉光即脱钩
-            target.DecayStamina(deltaTime);
+            // 出海成长「钩住时间 +20%」= 衰减速度按 StaminaDecayScale 放慢，钩得更久
+            target.DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale);
 
             if (target.Stamina01 <= 0f)
             {
@@ -1294,6 +1440,17 @@ namespace Yujian.Prototype
 
         private void PlayGaugeFull() => ResolveAudio()?.PlayGaugeFull();
 
+        /// <summary>
+        /// 把当前是否该响回收循环音推给音效组件。
+        /// 两种情形算「该响」：自动收回状态（保持原样），或滚轮向下的保持窗口还没走完。
+        /// 每帧传同一个值只做比较，不会重启动循环（起停仍由 PrototypeBoatAudio 处理）。
+        /// </summary>
+        private void RefreshRetractAudio()
+        {
+            bool active = state == State.Retracting || wheelRetractHold > 0f;
+            ResolveAudio()?.SetHookRetract(active);
+        }
+
         /// <summary>同物体上的音效组件；没有就返回 null（不报错，没声音而已）。</summary>
         private PrototypeBoatAudio ResolveAudio()
         {
@@ -1360,7 +1517,7 @@ namespace Yujian.Prototype
             {
                 if (decaying[i] != target)
                 {
-                    decaying[i].DecayStamina(deltaTime);
+                    decaying[i].DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale);
                 }
             }
 
@@ -1624,7 +1781,7 @@ namespace Yujian.Prototype
                     rope.enabled = true;
                 }
 
-                hud.SetPrompt("钩住了！逆时针拖动鼠标转摇杆");
+                hud.SetPrompt("钩住了！向下滚轮回收（向上回退）");
                 hud.SetState("拉锯中");
 
                 DestroyExtra(hook);

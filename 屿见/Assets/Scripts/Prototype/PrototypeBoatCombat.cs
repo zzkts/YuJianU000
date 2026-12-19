@@ -134,6 +134,9 @@ namespace Yujian.Prototype
 
         /// <summary>战斗用的那台相机（运行时创建，depth 100）。特效要推近的必须是它。</summary>
         public Camera BoatCamera => boatCamera;
+
+        /// <summary>当前战斗里的船体 Transform（出海成长系统判断是否靠近工作台用）。</summary>
+        public Transform BoatTransform => boat;
         private PrototypeBoatMotor motor;
         private PrototypeBoatGrapple grapple;
         private PrototypeBoatNet net;
@@ -281,6 +284,9 @@ namespace Yujian.Prototype
 
             for (int i = 0; i < sceneEnemies.Length; i++)
             {
+                // 场景里的敌人跨轮次复用：先解绑再绑定，避免多次 EnterBattle 后
+                // 一次击杀触发多个 SpawnLootForEnemy（战利品和击碎计数翻倍）
+                sceneEnemies[i].Died -= SpawnLootForEnemy;
                 sceneEnemies[i].Died += SpawnLootForEnemy;
                 sceneEnemies[i].RespawnPositionProvider = PickEnemySpawnPosition;
             }
@@ -339,6 +345,8 @@ namespace Yujian.Prototype
                           $"motor={(motor != null ? "OK" : "NULL")}, " +
                           $"hud={(hud != null ? "OK" : "NULL")}", this);
             }
+
+            PrototypeGrowthFlow.OnRunStarted(this);
         }
 
         /// <summary>
@@ -354,31 +362,52 @@ namespace Yujian.Prototype
 
             battleActive = false;
 
-            // 先解绑出口：Restore 之后船会被隐藏，继续算距离毫无意义
-            if (exitGate != null)
+            // 任何一步抛异常（拾取物 / 场景还原 / 销毁）都必须让成长流程收尾，
+            // 否则 ActiveMode 会卡在 A/B，下一轮出海和三选一都会错乱。
+            // 正常路径上 OnRunEnded 仍是最后一步（保持原有顺序）；
+            // ended 在调用前置 true，所以无论哪条路径它都只执行一次。
+            bool ended = false;
+
+            try
             {
-                exitGate.OnHeldInZone -= OnExitGateReached;
-                exitGate.Detach();
+                // 先解绑出口：Restore 之后船会被隐藏，继续算距离毫无意义
+                if (exitGate != null)
+                {
+                    exitGate.OnHeldInZone -= OnExitGateReached;
+                    exitGate.Detach();
+                }
+
+                // DepositLoot 会把 Collected 清零，先把本趟带回数交给成长结算
+                PrototypeGrowthFlow.OnRunEnding(loot != null ? loot.Collected : 0);
+                DepositLoot();
+                takeover.Restore();
+
+                DestroyBattleObjects();
+
+                if (hud != null)
+                {
+                    hud.SetCanvasEnabled(false);
+                }
+
+                if (motor != null)
+                {
+                    motor.SetCursorLocked(false);
+                }
+
+                if (logFlow)
+                {
+                    Debug.Log("[Boat] 退出清洁系统，回到岛屿。", this);
+                }
+
+                ended = true;
+                PrototypeGrowthFlow.OnRunEnded();
             }
-
-            DepositLoot();
-            takeover.Restore();
-
-            DestroyBattleObjects();
-
-            if (hud != null)
+            finally
             {
-                hud.SetCanvasEnabled(false);
-            }
-
-            if (motor != null)
-            {
-                motor.SetCursorLocked(false);
-            }
-
-            if (logFlow)
-            {
-                Debug.Log("[Boat] 退出清洁系统，回到岛屿。", this);
+                if (!ended)
+                {
+                    PrototypeGrowthFlow.OnRunEnded();
+                }
             }
         }
 
@@ -515,6 +544,14 @@ namespace Yujian.Prototype
             if (motor != null)
             {
                 motor.SetCursorLocked(false);
+            }
+
+            // 战斗中途被销毁（切场景 / 退出 Play / 强制删物体）：不弹结算界面，
+            // 只把成长流程状态收掉。正常 ExitBattle 已经调过 OnRunEnded 把模式和状态复位，
+            // 这里条件为假，不会重复处理。
+            if (battleActive || PrototypeGrowthFlow.ActiveMode != PrototypeGrowthModifiers.Mode.Off)
+            {
+                PrototypeGrowthFlow.HandleCombatDestroyed();
             }
         }
 
@@ -774,6 +811,8 @@ namespace Yujian.Prototype
                 enemyStaminaLoss, enemyStaminaStartRatio);
 
             // 敌人只抛事件、只接受一个「重生点怎么选」的函数，不再 import 本类
+            // 和场景敌人保持同样的写法：先解绑再绑定，杜绝重复订阅
+            enemy.Died -= SpawnLootForEnemy;
             enemy.Died += SpawnLootForEnemy;
             enemy.RespawnPositionProvider = PickEnemySpawnPosition;
 
@@ -850,10 +889,10 @@ namespace Yujian.Prototype
             // 某个 UI 的 Update 如果把 Canvas 又打开，界面就会漏到海战里。
             takeover.EnforceSuppressed();
 
-            // 鼠标位移**向量**（不是只有横向）：钩爪要用相邻两帧的方向变化判断
-            // 「玩家是不是真的在画圈」，只看横向分量的旧做法会把纯左拖误判成旋转。
-            Vector2 mouseDelta = Mouse.current != null
-                ? Mouse.current.delta.ReadValue()
+            // 2026-12-17：钩爪回收改由鼠标滚轮驱动（向下=回收，向上=相反方向），
+            // 鼠标位移只留给船体视角转向，不再参与画圈判定。
+            Vector2 wheelScroll = Mouse.current != null
+                ? Mouse.current.scroll.ReadValue()
                 : Vector2.zero;
 
             // 子弹时间里把船的步长压下去。
@@ -880,7 +919,12 @@ namespace Yujian.Prototype
             }
 
             grapple.Tick(Time.deltaTime, velocity, inputVelocity);
-            grapple.ApplyMouseTurn(mouseDelta, Time.deltaTime);
+
+            // 鼠标被解锁（Esc 菜单）时不收滚轮：那是留给界面滚动的
+            if (motor.CursorLocked)
+            {
+                grapple.ApplyWheelScroll(wheelScroll);
+            }
 
             UpdateLookLock();
 
@@ -899,9 +943,30 @@ namespace Yujian.Prototype
 
             if (net != null)
             {
+                // 2026-12-17：I 键切换渔网操作模式（三角网 / 圆形绽放网）
+                if (Keyboard.current != null && Keyboard.current.iKey.wasPressedThisFrame)
+                {
+                    net.ToggleMode();
+                }
+
+                // 2026-12-18：按住右键显示轨迹 + 落点范围，**松开右键才抛网**。
+                // 按下 → PressNet()（只进瞄准）；抬起 → ReleaseNet()（真正抛）。
+                // 按住期间如果鼠标被解锁（Esc），取消瞄准不抛。
                 if (canAct && Mouse.current.rightButton.wasPressedThisFrame)
                 {
                     net.PressNet();
+                }
+
+                if (net.IsAiming && (!canAct || Mouse.current == null || Mouse.current.rightButton.wasReleasedThisFrame))
+                {
+                    if (canAct)
+                    {
+                        net.ReleaseNet();
+                    }
+                    else
+                    {
+                        net.CancelAim();
+                    }
                 }
 
                 net.Tick(Time.deltaTime);
@@ -944,6 +1009,8 @@ namespace Yujian.Prototype
         /// <summary>聚合体被打碎时调它散落战利品。</summary>
         public void SpawnLootForEnemy(Vector3 position)
         {
+            PrototypeGrowthFlow.NotifyEnemySmashed(position);
+
             if (loot != null)
             {
                 loot.SpawnForEnemy(position);

@@ -19,6 +19,7 @@ namespace Yujian.Prototype
         [SerializeField] private AudioClip damageTickClip;
         [SerializeField] private AudioClip critClip;
         [SerializeField] private AudioClip gaugeFullClip;
+        [SerializeField] private AudioClip hookRetractClip;
 
         [Header("音量")]
         [Tooltip("钩爪咬住：单次判定，可以给足")]
@@ -33,13 +34,23 @@ namespace Yujian.Prototype
         [Tooltip("槽满重击：一轮的高潮")]
         [SerializeField, Range(0f, 1f)] private float gaugeFullVolume = 1f;
 
+        [Tooltip("钩爪收回：整段循环，压在命中下面")]
+        [SerializeField, Range(0f, 1f)] private float hookRetractVolume = 0.42f;
+
         [Header("调试")]
         [SerializeField] private bool logFlow = false;
 
         private const string ResourceRoot = "Audio/SFX/";
 
+        [Header("回收音响应")]
+        [Tooltip("回收循环淡入淡出时长（秒）。越小越跟手；低于 0.01 可能有爆音")]
+        [SerializeField, Range(0.005f, 0.2f)] private float retractFadeSeconds = 0.02f;
+
         private AudioSource source;
+        private AudioSource retractSource;
         private bool resolved;
+        private float retractBlend;
+        private float retractTarget;
 
         private void Awake()
         {
@@ -85,6 +96,11 @@ namespace Yujian.Prototype
                 gaugeFullClip = Load("sfx_gauge_full");
             }
 
+            if (hookRetractClip == null)
+            {
+                hookRetractClip = Load("sfx_hook_retract");
+            }
+
             if (source == null)
             {
                 source = GetComponent<AudioSource>();
@@ -97,6 +113,16 @@ namespace Yujian.Prototype
                 source.playOnAwake = false;
                 source.spatialBlend = 0f;
                 source.loop = false;
+            }
+
+            if (retractSource == null)
+            {
+                // 收回循环用独立的 AudioSource：循环不能和一次性 PlayOneShot 共用同一个源
+                retractSource = gameObject.AddComponent<AudioSource>();
+                retractSource.playOnAwake = false;
+                retractSource.loop = true;
+                retractSource.spatialBlend = 0f;
+                retractSource.volume = 0f;
             }
         }
 
@@ -121,6 +147,73 @@ namespace Yujian.Prototype
         public void PlayCrit() => Play(critClip, critVolume, "暴击");
 
         public void PlayGaugeFull() => Play(gaugeFullClip, gaugeFullVolume, "满槽");
+
+        /// <summary>
+        /// 进入 / 离开「钩爪回收」状态。
+        /// 每帧传同一个值只做比较，不会重启动；只有状态翻转才起播或开始淡出。
+        /// 素材本身就是无缝循环（整段循环，不裁首尾），所以起来时直接从 0 播、不做跳变对齐。
+        /// </summary>
+        public void SetHookRetract(bool active)
+        {
+            ResolveClips();
+
+            if (retractSource == null || hookRetractClip == null)
+            {
+                return;
+            }
+
+            float target = active ? 1f : 0f;
+
+            if (retractTarget == target)
+            {
+                return;
+            }
+
+            retractTarget = target;
+
+            if (active && !retractSource.isPlaying)
+            {
+                retractSource.clip = hookRetractClip;
+                retractSource.time = 0f;
+                retractBlend = 0f;
+                retractSource.volume = 0f;
+                retractSource.Play();
+            }
+
+            if (logFlow)
+            {
+                Debug.Log($"[BoatAudio] 回收循环 {(active ? "起播" : "淡出")}", this);
+            }
+        }
+
+        private void Update()
+        {
+            if (retractSource == null || !retractSource.isPlaying)
+            {
+                return;
+            }
+
+            // 用 unscaledDeltaTime：子弹时间会把 timeScale 压得很低，淡入淡出不该跟着变慢
+            retractBlend = Mathf.MoveTowards(retractBlend, retractTarget,
+                Time.unscaledDeltaTime / Mathf.Max(0.001f, retractFadeSeconds));
+            retractSource.volume = retractBlend * hookRetractVolume;
+
+            if (retractTarget <= 0f && retractBlend <= 0f)
+            {
+                retractSource.Stop();
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (retractSource != null)
+            {
+                retractSource.Stop();
+            }
+
+            retractBlend = 0f;
+            retractTarget = 0f;
+        }
 
         private void Play(AudioClip clip, float volume, string label)
         {

@@ -103,6 +103,10 @@ namespace Yujian.Tests
 
             SetPrivateField(finisher, "viewCamera", cam);
 
+            // 本用例专门验「旋转被还原」这条分支：临时关掉「只放大不转镜头」，
+            // 让演出真的去改旋转，才能验出 RestoreAll 是否把它还原回来。
+            SetPrivateField(finisher, "zoomInPlaceOnly", false);
+
             finisher.Trigger(cam.transform.position + cam.transform.forward * 6f, true);
 
             // EditMode 不跑生命周期：手动推进 LateUpdate，让相机被拧向焦点

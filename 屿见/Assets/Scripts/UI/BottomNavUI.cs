@@ -61,6 +61,11 @@ namespace Yujian.UI
         [Tooltip("是否在 Console 打印导航点击日志")]
         [SerializeField] private bool logNavFlow = true;
 
+        [Tooltip("给导航挂的嵌套 Canvas 排序。要高于主 Canvas 下所有内容和外部的 40 号采矿 HUD 层")]
+        [SerializeField] private int navCanvasSortingOrder = 200;
+
+        private bool promoted;
+
         /// <summary>
         /// 「建筑」按钮上一次被**处理**的帧号，用于同帧去重。
         ///
@@ -72,6 +77,7 @@ namespace Yujian.UI
         /// 所以同帧只认第一次。int 比较，不产生分配。
         /// </summary>
         private int lastBuildingNavFrame = -1;
+        private int lastMiningNavFrame = -1;
 
         private void OnEnable()
         {
@@ -92,8 +98,10 @@ namespace Yujian.UI
 
             // 兜底接线要放在高亮之前：断线时先接上，后面的逻辑才有意义
             BindBuildingButtonFallback();
+            BindMiningButtonFallback();
 
             ApplySideLayout();
+            PromoteAboveContent();
             RefreshHighlight(areas != null ? areas.CurrentArea : GameArea.Mining);
         }
 
@@ -228,6 +236,59 @@ namespace Yujian.UI
         /// 「点了没反应」有两种完全不同的原因：监听没接上，或点击被别的 UI 吃掉了。
         /// 后者只能在**按钮收到点击之前**看光标下是谁，所以这里在按下那一帧查一次事件系统。
         /// </summary>
+        /// <summary>
+        /// 把导航条搬进一个独立的顶层 Canvas（排序 200）。
+        ///
+        /// 为什么不能再留在主 Canvas 里：主 Canvas 下 BottomNav 排第 4，后面还有 BagPanel /
+        /// BuildingBar / 建筑强化节点界面 等十几个兄弟，uGUI 里后画的压先画的 —— 任一个带遮罩的
+        /// 兄弟处于激活状态，导航上的点击就全被吃掉（建筑、清洁同时失效）。
+        /// 挪到独立 Canvas 后，主 Canvas 里怎么叠都影响不到它；CanvasScaler 用同一套参数
+        /// （1920×1080、match 0.5），锚点布局不变。
+        /// </summary>
+        private void PromoteAboveContent()
+        {
+            if (promoted)
+            {
+                return;
+            }
+
+            promoted = true;
+
+            Canvas current = GetComponentInParent<Canvas>();
+
+            if (current != null && current.rootCanvas != null &&
+                current.rootCanvas.sortingOrder >= navCanvasSortingOrder)
+            {
+                transform.SetAsLastSibling();
+                return;
+            }
+
+            GameObject layerObject = new GameObject("BottomNavTopCanvas",
+                typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+
+            RectTransform layerRect = layerObject.GetComponent<RectTransform>();
+            layerRect.SetParent(null, false);
+
+            Canvas layer = layerObject.GetComponent<Canvas>();
+            layer.renderMode = RenderMode.ScreenSpaceOverlay;
+            layer.sortingOrder = navCanvasSortingOrder;
+
+            CanvasScaler scaler = layerObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            transform.SetParent(layerRect, false);
+
+            // 重新按当前 Canvas 尺寸应用一次两侧布局（锚点没变，这里只是保险）
+            ApplySideLayout();
+
+            if (logNavFlow)
+            {
+                Debug.Log($"[BottomNavUI] 导航已移到独立 Canvas（sortingOrder={navCanvasSortingOrder}），不再受主 Canvas 遮挡。");
+            }
+        }
+
         private void ProbeClickTarget()
         {
             if (!logNavFlow || Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame)
@@ -300,16 +361,54 @@ namespace Yujian.UI
                 return;
             }
 
-            // 场景里已经配了持久化调用就**不要**再加一个：
+            // 场景里已经配了**有效**的持久化调用就不要再加一个：
             // 两个都触发时，「进入建筑区」和「再点一次=退出」会在同一帧互相抵消，表现为点了没反应。
-            // GetPersistentEventCount 能在运行时读到 Inspector 里配了几条，不需要反射。
-            if (buildingButton.onClick.GetPersistentEventCount() > 0)
+            // 2026-12-17：Test.unity 的拷贝里 m_Target 是 fileID 0（组件被删了），
+            // GetPersistentEventCount 仍返回 1 但目标为空 —— 只看数量会把这种悬空监听当成"已配"，
+            // 于是既不补监听、点击也永远不生效。必须逐个看 target 是否非空。
+            if (HasValidPersistentCall(buildingButton))
             {
                 return;
             }
 
             buildingButton.onClick.RemoveListener(ShowBuildingArea);
             buildingButton.onClick.AddListener(ShowBuildingArea);
+        }
+
+        /// <summary>「清洁」按钮同款兜底：只在场景没配持久化调用时才补监听。</summary>
+        private void BindMiningButtonFallback()
+        {
+            if (miningButton == null)
+            {
+                return;
+            }
+
+            if (HasValidPersistentCall(miningButton))
+            {
+                return;
+            }
+
+            miningButton.onClick.RemoveListener(ShowMiningArea);
+            miningButton.onClick.AddListener(ShowMiningArea);
+        }
+
+        /// <summary>
+        /// 按钮上是否挂着至少一条**目标非空**的持久化点击。
+        /// 只看 GetPersistentEventCount 会把「target 是 fileID 0 的悬空调用」当成已接线。
+        /// </summary>
+        private static bool HasValidPersistentCall(Button button)
+        {
+            int count = button.onClick.GetPersistentEventCount();
+
+            for (int i = 0; i < count; i++)
+            {
+                if (button.onClick.GetPersistentTarget(i) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // ---------------- 给 UnityEvent（按钮 OnClick）用的入口 ----------------
@@ -322,6 +421,18 @@ namespace Yujian.UI
         /// </summary>
         public void ShowMiningArea()
         {
+            if (logNavFlow)
+            {
+                Debug.Log($"[BottomNavUI] 收到「清洁」点击（帧 {Time.frameCount}）");
+            }
+
+            if (lastMiningNavFrame == Time.frameCount)
+            {
+                return;
+            }
+
+            lastMiningNavFrame = Time.frameCount;
+
             if (areas != null && areas.CurrentArea == GameArea.Mining)
             {
                 RequestArea(GameArea.Mining);

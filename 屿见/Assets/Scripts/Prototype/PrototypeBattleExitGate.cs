@@ -140,6 +140,14 @@ namespace Yujian.Prototype
                 return;
             }
 
+            // 出海成长面板（三选一 / 工作台）打开时暂停出口计时：
+            // 不累积也不清零，避免玩家在出口范围内选强化时被静默踢出系统
+            // 或吃掉工作台的选择 / 零件
+            if (RunBuffPanel.IsOpen || BoatWorkbenchUI.IsOpen)
+            {
+                return;
+            }
+
             if (!IsBoatInside)
             {
                 // 离开就清零：不能靠「累计停留」蒙混过关

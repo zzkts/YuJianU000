@@ -302,6 +302,7 @@ namespace Yujian.Tests
                 fragments = null,
                 blueprintRefund = null,
                 recycling = null,
+                boatGrowth = null,
             };
 
             data.Normalize();
@@ -314,6 +315,8 @@ namespace Yujian.Tests
             Assert.That(data.fragments.unlockedIndices, Is.Not.Null);
             Assert.That(data.blueprintRefund, Is.Not.Null);
             Assert.That(data.recycling, Is.Not.Null);
+            Assert.That(data.boatGrowth, Is.Not.Null);
+            Assert.That(data.boatGrowth.entries, Is.Not.Null);
         }
 
         [Test]

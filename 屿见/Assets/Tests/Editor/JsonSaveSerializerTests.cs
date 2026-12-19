@@ -52,6 +52,8 @@ namespace Yujian.Tests
             Assert.That(data.buildings, Is.Not.Null);
             Assert.That(data.mining, Is.Not.Null);
             Assert.That(data.fragments, Is.Not.Null);
+            Assert.That(data.boatGrowth, Is.Not.Null);
+            Assert.That(data.boatGrowth.entries, Is.Not.Null);
         }
 
         [Test]
@@ -88,6 +90,16 @@ namespace Yujian.Tests
             original.fragments.totalCollected = 9;
             original.fragments.unlockedIndices.Add(0);
             original.fragments.unlockedIndices.Add(2);
+            original.boatGrowth.entries.Add(new BoatGrowthEntry
+            {
+                id = "hook_hold_time",
+                level = 2,
+            });
+            original.boatGrowth.entries.Add(new BoatGrowthEntry
+            {
+                id = "boat_speed",
+                level = 1,
+            });
 
             string json = serializer.Serialize(original);
             SaveData restored = serializer.Deserialize(json);
@@ -113,6 +125,12 @@ namespace Yujian.Tests
             Assert.That(restored.mining.tiers[0].entryIds, Is.EqualTo(new[] { "qingshi", "hongzhuan" }));
             Assert.That(restored.fragments.totalCollected, Is.EqualTo(9));
             Assert.That(restored.fragments.unlockedIndices, Is.EqualTo(new[] { 0, 2 }));
+            Assert.That(restored.boatGrowth, Is.Not.Null);
+            Assert.That(restored.boatGrowth.entries.Count, Is.EqualTo(2));
+            Assert.That(restored.boatGrowth.entries[0].id, Is.EqualTo("hook_hold_time"));
+            Assert.That(restored.boatGrowth.entries[0].level, Is.EqualTo(2));
+            Assert.That(restored.boatGrowth.entries[1].id, Is.EqualTo("boat_speed"));
+            Assert.That(restored.boatGrowth.entries[1].level, Is.EqualTo(1));
         }
 
         [Test]

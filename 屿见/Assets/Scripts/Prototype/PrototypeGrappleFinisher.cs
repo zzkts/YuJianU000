@@ -41,6 +41,10 @@ namespace Yujian.Prototype
         [Tooltip("慢动作目标倍率")]
         [SerializeField, Range(0.05f, 1f)] private float slowTimeScale = 0.3f;
 
+        [Header("镜头行为")]
+        [Tooltip("勾上 = 只做 FOV 放大，镜头不推近、不环绕、不转向（2026-12-17 用户要求：命中后不要旋转，直接放大）")]
+        [SerializeField] private bool zoomInPlaceOnly = true;
+
         [Header("摄像机")]
         [Tooltip("镜头放大倍率。2 = 画面里物体大一倍，3 = 大两倍。按 FOV 的几何关系换算，不是简单乘系数")]
         [SerializeField, Range(1f, 6f)] private float zoomMagnification = 2.5f;
@@ -465,7 +469,7 @@ namespace Yujian.Prototype
                 ? cameraTransform.parent.rotation * naturalLocalRotation
                 : cameraTransform.rotation;
 
-            if (lockedDistance > 0.01f)
+            if (!zoomInPlaceOnly && lockedDistance > 0.01f)
             {
                 // 英雄镜头：沿弧线推到更近的位置再看向目标。
                 // 距离/方向用触发瞬间锁定的值——否则船一往前开，机位就跟着滑，看起来像没锁住。

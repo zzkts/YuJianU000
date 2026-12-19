@@ -8496,6 +8496,142 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 280, y: 110}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &764968049
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 764968054}
+  - component: {fileID: 764968053}
+  - component: {fileID: 764968052}
+  - component: {fileID: 764968051}
+  - component: {fileID: 764968050}
+  m_Layer: 0
+  m_Name: BuildingRepairSite_BaguaLou
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &764968050
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764968049}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b05937a9e7ea8ed4c919f7e7d84333d0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.BuildingRepair.BuildingRepairSite
+  definition: {fileID: 11400000, guid: 702a3d51f5c2f40438eb70d62cc072af, type: 2}
+  viewCamera: {fileID: 0}
+  areas: {fileID: 0}
+  bodyRenderer: {fileID: 0}
+  blueprintPrefab: {fileID: 0}
+  repairedPrefab: {fileID: 2186641497932722527, guid: fb4f81912a00049458e4ebe97953c316, type: 3}
+  modelYOffset: 0
+  modelEuler: {x: -90, y: 0, z: 180}
+  repairedSprite: {fileID: 21300000, guid: 08fca26e8ebdd314d8e9fd0b1eb201f3, type: 3}
+  repairedHeight: 5
+  logFlow: 1
+--- !u!23 &764968051
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764968049}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &764968052
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764968049}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!33 &764968053
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764968049}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &764968054
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 764968049}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -20.93, y: 1.1, z: -2.9}
+  m_LocalScale: {x: 3, y: 2.2, z: 3}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &765221344
 GameObject:
   m_ObjectHideFlags: 0
@@ -17425,6 +17561,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d49236dcbcaa7bc4db7f23d7078a6393, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Prototype.PrototypeBottleSystem
+  contentLibrary: {fileID: 0}
+  introLayout: {fileID: 0}
+  introOverride: {fileID: 0}
   areas: {fileID: 0}
   levels: {fileID: 0}
   currency: {fileID: 0}
@@ -17438,14 +17577,19 @@ MonoBehaviour:
   spawnOnReturnToIsland: 1
   spawnOnFirstObservation: 1
   spawnOnLevelUp: 1
+  spawnOnLevelClear: 1
   idleRollSeconds: 150
   idleRollChance: 0.25
   cameraBiasDegrees: 80
   dwellSeconds: 90
+  unlockTargets: []
+  fallbackRewardWhenAllUnlocked: 1
+  normalBottleCoinMultiplier: 1.5
   coinRewardChance: 0.4
   firstBottleAlwaysStory: 1
   coinPerBossReward: 0.25
   bottleColor: {r: 0.42, g: 0.92, b: 0.95, a: 1}
+  normalBottleColor: {r: 0.98, g: 0.78, b: 0.35, a: 1}
   bottleScale: 3
   logFlow: 1
 --- !u!4 &1534445996
@@ -19707,6 +19851,52 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1790456806}
   m_CullTransparentMesh: 1
+--- !u!1 &1799830302
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1799830304}
+  - component: {fileID: 1799830303}
+  m_Layer: 0
+  m_Name: BuildingRepairUI
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1799830303
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1799830302}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f6012dd327eea94caf219d75449e380, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.BuildingRepair.BuildingRepairUI
+  sortingOrder: 300
+  referenceResolution: {x: 1920, y: 1080}
+--- !u!4 &1799830304
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1799830302}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1801122641
 GameObject:
   m_ObjectHideFlags: 0
@@ -22549,6 +22739,7 @@ MonoBehaviour:
   buildingManager: {fileID: 8800000000000000003}
   inventory: {fileID: 573473446}
   playerLevel: {fileID: 573473447}
+  currency: {fileID: 0}
   milestones: {fileID: 8800000000000000015}
   areas: {fileID: 1851669748}
   barSize: {x: 1100, y: 186}
@@ -23333,3 +23524,5 @@ SceneRoots:
   - {fileID: 272618543}
   - {fileID: 755882554}
   - {fileID: 1534445996}
+  - {fileID: 1799830304}
+  - {fileID: 764968054}
