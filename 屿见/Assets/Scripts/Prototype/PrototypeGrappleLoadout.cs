@@ -73,6 +73,10 @@ namespace Yujian.Prototype
         [Tooltip("三种类型的当前等级，下标对应 GrappleType。0 表示还没买过")]
         [SerializeField] private int[] levels = new int[3];
 
+        // 2026-12-21：模型① 流派选择的「本趟临时解锁」（不写存档、回岛清空）。
+        // 未在 working shop 买过的流派被选作本趟流派时，按 Lv.1 临时可用（GetLevel/IsOwned 生效）。
+        [System.NonSerialized] private bool[] runGranted = new bool[3];
+
         [Header("槽位（无上限）")]
         [Tooltip("每个槽里装备的类型。列表长度就是槽位数量，None = 空槽")]
         [SerializeField] private List<GrappleType> equipped = new List<GrappleType> { GrappleType.None };
@@ -158,7 +162,79 @@ namespace Yujian.Prototype
         public int GetLevel(GrappleType type)
         {
             int index = (int)type;
-            return index >= 0 && index < levels.Length ? levels[index] : 0;
+
+            if (index < 0 || index >= levels.Length)
+            {
+                return 0;
+            }
+
+            int level = levels[index];
+
+            if (level <= 0 && runGranted != null && index < runGranted.Length && runGranted[index])
+            {
+                return 1;   // 本趟临时解锁按 Lv.1 生效
+            }
+
+            return level;
+        }
+
+        /// <summary>某类型是否只是「本趟临时解锁」（未购买；回岛清空）。</summary>
+        public bool IsRunTemporary(GrappleType type)
+        {
+            int index = (int)type;
+            return runGranted != null && index >= 0 && index < runGranted.Length && runGranted[index];
+        }
+
+        /// <summary>
+        /// 本趟临时解锁一个类型（模型① 选流派：没买过也能选，按 Lv.1 生效）。
+        /// 只影响本次出海的 GetLevel / IsOwned / 装备；回岛由 ClearRunTemporary 清掉，不写存档。
+        /// </summary>
+        public void GrantRunTemporary(GrappleType type)
+        {
+            int index = (int)type;
+
+            if (index < 0 || index > 2)
+            {
+                return;
+            }
+
+            if (runGranted == null || runGranted.Length != 3)
+            {
+                runGranted = new bool[3];
+            }
+
+            runGranted[index] = true;
+        }
+
+        /// <summary>
+        /// 清掉全部本趟临时解锁（回岛 / 新一趟开始）。
+        /// 同时把槽里「只是本趟临时解锁、没有真正拥有」的类型清成空槽，
+        /// 否则 IsEquipped 仍为 true，下一趟没选这个流派也会吃到它的效果。
+        /// </summary>
+        public void ClearRunTemporary()
+        {
+            if (runGranted == null || runGranted.Length != 3)
+            {
+                runGranted = new bool[3];
+            }
+            else
+            {
+                for (int i = 0; i < runGranted.Length; i++)
+                {
+                    runGranted[i] = false;
+                }
+            }
+
+            if (equipped != null)
+            {
+                for (int i = 0; i < equipped.Count; i++)
+                {
+                    if (equipped[i] != GrappleType.None && !IsOwned(equipped[i]))
+                    {
+                        equipped[i] = GrappleType.None;
+                    }
+                }
+            }
         }
 
         public bool IsOwned(GrappleType type)
@@ -252,11 +328,9 @@ namespace Yujian.Prototype
 
             levels[(int)type] = level + 1;
 
-            // 第一次买下就自动装进空槽，省得玩家买完还得手动拖
-            if (level == 0)
-            {
-                AutoEquip(type);
-            }
+            // 2026-12-21：没有换槽 UI —— 每次买/升级哪只钩爪，哪只就自动安装
+            // （已在槽里不动；有空槽进空槽；槽满则替换第 1 槽）
+            AutoEquip(type);
 
             return true;
         }
@@ -274,6 +348,9 @@ namespace Yujian.Prototype
             }
 
             equipped.Add(GrappleType.None);
+
+            // 2026-12-21：解锁的新槽自动补装「已拥有但还没装上」的钩爪（没有换槽 UI，不让它们空占着）
+            FillEmptySlotsWithUnownedOwned();
             return true;
         }
 
@@ -556,16 +633,27 @@ namespace Yujian.Prototype
                 return 0f;
             }
 
-            // 50 × 1.05^(L-1)：每级 +5% 持续伤害
-            return 50f * Mathf.Pow(1.05f, GetLevel(GrappleType.Shock) - 1);
+            return ShockTickDamageAt(GetLevel(GrappleType.Shock));
         }
 
         /// <summary>震动型：持续伤害的间隔（秒）。每 10 级 ×0.85。</summary>
         public float GetShockTickInterval()
         {
-            int level = GetLevel(GrappleType.Shock);
-            int tens = Mathf.Max(0, (level - 1) / 10);
+            return ShockTickIntervalAt(GetLevel(GrappleType.Shock));
+        }
 
+        /// <summary>指定等级的震动 tick 伤害：50 × 1.05^(L-1)（流派选择描述用，不要求已装备）。</summary>
+        public static float ShockTickDamageAt(int level)
+        {
+            int lv = Mathf.Max(1, level);
+            return 50f * Mathf.Pow(1.05f, lv - 1);
+        }
+
+        /// <summary>指定等级的震动 tick 间隔：0.5 × 0.85^(每 10 级)（流派选择描述用）。</summary>
+        public static float ShockTickIntervalAt(int level)
+        {
+            int lv = Mathf.Max(1, level);
+            int tens = Mathf.Max(0, (lv - 1) / 10);
             return 0.5f * Mathf.Pow(0.85f, tens);
         }
 
@@ -599,8 +687,7 @@ namespace Yujian.Prototype
                 return 0f;
             }
 
-            // 5% + 每级 1%
-            return 0.05f + 0.01f * (GetLevel(GrappleType.Split) - 1);
+            return SplitBasePercentAt(GetLevel(GrappleType.Split));
         }
 
         /// <summary>分裂型：钩头数量（含主钩头）。</summary>
@@ -611,24 +698,31 @@ namespace Yujian.Prototype
                 return 0;
             }
 
-            // 基础 2 个，每 3 级 +1
-            return 2 + GetLevel(GrappleType.Split) / 3;
+            return SplitHeadCountAt(GetLevel(GrappleType.Split));
+        }
+
+        /// <summary>指定等级的单头基础百分比：5% + 每级 1%（流派选择描述用）。</summary>
+        public static float SplitBasePercentAt(int level)
+        {
+            int lv = Mathf.Max(1, level);
+            return 0.05f + 0.01f * (lv - 1);
+        }
+
+        /// <summary>指定等级的钩头数量（含主钩头）：2 + 每 3 级 1 个（流派选择描述用）。</summary>
+        public static int SplitHeadCountAt(int level)
+        {
+            int lv = Mathf.Max(1, level);
+            return 2 + lv / 3;
         }
 
         /// <summary>
-        /// 分裂型：总伤害占比。
-        /// 第 N 个钩头的伤害 × 0.75^(N-1) 递减 —— 不递减的话后期会一发秒杀。
+        /// 指定等级的满槽重击总百分比（多钩头 ×0.75 递减；流派选择描述用）。
+        /// <paramref name="extraHeads"/> = 流派基础/临时额外钩头（如分裂流选流派 +1）。
         /// </summary>
-        public float GetSplitTotalPercent()
+        public static float SplitTotalPercentAt(int level, int extraHeads = 0)
         {
-            int heads = GetSplitHeadCount();
-
-            if (heads <= 0)
-            {
-                return 0f;
-            }
-
-            float single = GetSplitBasePercent();
+            int heads = SplitHeadCountAt(level) + Mathf.Max(0, extraHeads);
+            float single = SplitBasePercentAt(level);
             float total = 0f;
 
             for (int i = 0; i < heads; i++)
@@ -637,6 +731,20 @@ namespace Yujian.Prototype
             }
 
             return total;
+        }
+
+        /// <summary>
+        /// 分裂型：总伤害占比。
+        /// 第 N 个钩头的伤害 × 0.75^(N-1) 递减 —— 不递减的话后期会一发秒杀。
+        /// </summary>
+        public float GetSplitTotalPercent()
+        {
+            if (!IsEquipped(GrappleType.Split))
+            {
+                return 0f;
+            }
+
+            return SplitTotalPercentAt(GetLevel(GrappleType.Split));
         }
 
         // ---------------- 花费公式 ----------------
@@ -676,14 +784,63 @@ namespace Yujian.Prototype
 
         // ---------------- 内部 ----------------
 
+        /// <summary>
+        /// 自动安装一只钩爪（2026-12-21：取消换槽 UI，买到的直接上船）：
+        ///   1. 已经装在某个槽里 → 不动；
+        ///   2. 有空槽 → 装进第一个空槽；
+        ///   3. 槽位已满 → 替换第 1 槽（新买的这只立即生效）。
+        /// </summary>
         private void AutoEquip(GrappleType type)
         {
+            if (type == GrappleType.None || equipped == null || equipped.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (equipped[i] == type)
+                {
+                    return;
+                }
+            }
+
             for (int i = 0; i < SlotCount; i++)
             {
                 if (!IsOwned(equipped[i]))
                 {
                     equipped[i] = type;
                     return;
+                }
+            }
+
+            equipped[0] = type;
+        }
+
+        /// <summary>把「已拥有但没装进任何槽」的类型依次补进空槽（解锁新槽时用）。</summary>
+        private void FillEmptySlotsWithUnownedOwned()
+        {
+            if (equipped == null)
+            {
+                return;
+            }
+
+            for (int t = 0; t < 3; t++)
+            {
+                GrappleType type = (GrappleType)t;
+
+                if (!IsOwned(type) || IsEquipped(type))
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < SlotCount; i++)
+                {
+                    if (!IsOwned(equipped[i]))
+                    {
+                        equipped[i] = type;
+                        break;
+                    }
                 }
             }
         }

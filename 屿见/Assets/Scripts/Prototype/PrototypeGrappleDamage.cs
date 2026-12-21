@@ -39,8 +39,12 @@ namespace Yujian.Prototype
         /// 默认 = 基础伤害 × 暴击倍数；若装备了分裂型，改按敌人**最大生命的百分比**结算
         /// （多个钩头 0.75 递减叠加）。走百分比是因为分裂型卖的是「对高血量目标也稳定」。
         /// </summary>
+        /// <param name="splitPercentOverride">
+        /// 分裂流重击百分比覆写（2026-12-19 模型① 用：把钩头 / 单头 / 衰减三层强化算进去）；
+        /// 负数（默认）= 沿用 loadout 的原值，保持旧调用与旧测试不变。
+        /// </param>
         public static float SmashDamage(float baseDamage, float critMultiplier,
-            PrototypeGrappleLoadout loadout, float enemyMaxHealth)
+            PrototypeGrappleLoadout loadout, float enemyMaxHealth, float splitPercentOverride = -1f)
         {
             float damage = baseDamage * critMultiplier;
 
@@ -49,7 +53,9 @@ namespace Yujian.Prototype
                 return damage;
             }
 
-            float percent = loadout.GetSplitTotalPercent();
+            float percent = splitPercentOverride >= 0f
+                ? splitPercentOverride
+                : loadout.GetSplitTotalPercent();
 
             return percent > 0f ? enemyMaxHealth * percent : damage;
         }

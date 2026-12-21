@@ -55,8 +55,10 @@ namespace Yujian.EditorTools
                 window.Initialize(loadout, null);
                 window.Toggle();
 
-                // 抽一组，让右栏显示 3 个选项（这正是要看的那个状态）
-                window.RollUpgrade();
+                // 2026-12-21：改为逐项直购后，买几项让面板显示等级变化与价格
+                window.BuyEnhancement(GrappleEnhancement.BaseDamage);
+                window.BuyEnhancement(GrappleEnhancement.ThrowPower);
+                window.UpgradeBoat();
 
                 Canvas canvas = root.GetComponentInChildren<Canvas>(true);
 
@@ -71,19 +73,19 @@ namespace Yujian.EditorTools
 
                 RectTransform canvasRect = canvas.GetComponent<RectTransform>();
                 canvasRect.position = Vector3.zero;
-                canvasRect.sizeDelta = new Vector2(820f, 540f);
+                canvasRect.sizeDelta = new Vector2(1100f, 620f);
                 canvasRect.localScale = Vector3.one;
 
                 GameObject cameraObject = new GameObject("SnapshotCamera");
                 camera = cameraObject.AddComponent<Camera>();
                 camera.orthographic = true;
-                camera.orthographicSize = 300f;
+                camera.orthographicSize = 340f;
                 camera.transform.position = new Vector3(0f, 0f, -10f);
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = new Color(0.11f, 0.12f, 0.15f, 1f);
                 camera.cullingMask = ~0;
 
-                rt = new RenderTexture(900, 600, 24, RenderTextureFormat.ARGB32);
+                rt = new RenderTexture(1200, 720, 24, RenderTextureFormat.ARGB32);
                 camera.targetTexture = rt;
 
                 Canvas.ForceUpdateCanvases();

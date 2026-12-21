@@ -21955,6 +21955,7 @@ GameObject:
   - component: {fileID: 2037839265}
   - component: {fileID: 2037839267}
   - component: {fileID: 2037839268}
+  - component: {fileID: 2037839270}
   m_Layer: 0
   m_Name: SaveSystem
   m_TagString: Untagged
@@ -22015,6 +22016,7 @@ MonoBehaviour:
   - {fileID: 2037839263}
   - {fileID: 2037839267}
   - {fileID: 2037839268}
+  - {fileID: 2037839270}
   loadOnStart: 1
   saveOnQuit: 1
   saveOnFocusLost: 1
@@ -22159,6 +22161,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.GarbageBagSaveParticipant
   bag: {fileID: 573473452}
   overflow: {fileID: 0}
+--- !u!114 &2037839270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037839255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d88f0d935b1a467a99bd1fc870ed3ac0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.BoatCapacitySaveParticipant
 --- !u!1 &2054097398
 GameObject:
   m_ObjectHideFlags: 0

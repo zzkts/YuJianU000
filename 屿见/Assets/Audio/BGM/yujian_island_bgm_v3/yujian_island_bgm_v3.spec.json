@@ -1,0 +1,33 @@
+{
+  "kind": "bgm",
+  "name": "yujian_island_bgm_v3",
+  "sampleRate": 44100,
+  "seed": 20260927,
+  "style": "ambient",
+  "mood": "calm",
+  "tempo": 72,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "bars": 12,
+  "timeSignature": [
+    4,
+    4
+  ],
+  "loop": true,
+  "density": 0.42,
+  "reverb": 0.34,
+  "swing": null,
+  "saturation": 1.0,
+  "motif": [
+    "D4",
+    "E4",
+    "F#4",
+    "A4",
+    "F#4",
+    "E4"
+  ],
+  "properties": {
+    "version": "v3",
+    "arrangement": "chord_roll + 7th pad + sub/pad2/counter"
+  }
+}

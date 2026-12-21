@@ -22,8 +22,9 @@ namespace Yujian.Save
         /// v3 移除了原料颜色：库存按原料合并，建筑楼层改存材料 ID。
         /// v4 拆分垃圾 / 金币：新增 <see cref="garbage"/> 与回收站队列 <see cref="recycling"/>。
         /// v5 新增出海永久强化 <see cref="boatGrowth"/>（方案 B，2026-12-17）。
+        /// v6 新增船只等级 <see cref="boatCapacityLevel"/>（工作间升级，2026-12-21）。
         /// </summary>
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         /// <summary>
         /// 存档结构版本。**默认 0 表示未知**，不能默认成 CurrentVersion——
@@ -92,6 +93,12 @@ namespace Yujian.Save
         /// 按「没有任何永久强化」处理，不报错。
         /// </summary>
         public BoatGrowthSave boatGrowth = new BoatGrowthSave();
+
+        /// <summary>
+        /// 船只等级（v6 新增，2026-12-21；工作间升级，局外永久）。旧存档没有该字段时为 1 级。
+        /// 载重由等级派生，不落盘。
+        /// </summary>
+        public int boatCapacityLevel = 1;
 
         /// <summary>
         /// 把可能为 null 的集合补成空集合。JsonUtility 对缺失字段的处理不够直观，
@@ -177,6 +184,11 @@ namespace Yujian.Save
             if (boatGrowth.entries == null)
             {
                 boatGrowth.entries = new List<BoatGrowthEntry>();
+            }
+
+            if (boatCapacityLevel <= 0)
+            {
+                boatCapacityLevel = 1;
             }
 
             for (int i = 0; i < buildings.Count; i++)

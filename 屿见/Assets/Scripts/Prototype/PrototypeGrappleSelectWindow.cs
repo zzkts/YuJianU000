@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
@@ -8,18 +7,17 @@ using Yujian.UI;
 namespace Yujian.Prototype
 {
     /// <summary>
-    /// 钩爪选择窗口（2026-12-07）。
+    /// 工作间强化窗口（2026-12-07 建立，2026-12-21 改为**逐项直购**）。
     ///
-    /// 工作间的强化界面（唯一的成长入口，旧的 Tab 面板已删除）。
+    /// 唯一成长入口：不再有「抽 3 选 1」。每一行就是一个能直接点击购买的能力：
+    ///   · 左栏：钩爪类型（震动 / 攻击 / 分裂，解锁或升一级）+ 钩爪槽位（同时发射只数）；
+    ///   · 右栏：通用强化（基础伤害 / 抛出力度 / 暴击率 / 垃圾量）；
+    ///   · 底部：船体（升级 / 每 10 级一次大额跃迁，与 PrototypeBoatCapacity 同步）。
     ///
-    /// 操作（2026-12-17 改为鼠标点击）：
-    ///   C 或 Tab  打开 / 关闭
-    ///   鼠标左键  点强化选项按钮 → 立即生效；没选项时点「抽取」按钮 → 花金币抽一组
+    /// 操作：C 或 Tab 打开 / 关闭；鼠标左键点哪项就买哪项，立即扣金币并生效。
+    /// 只在**非战斗**阶段可用（和升级面板同一条规矩：出海前配置，出海后专心打）。
     ///
-    /// 只在**非战斗**阶段可用，和升级面板同一条规矩：出海前配装，出海后专心打。
-    ///
-    /// 2026-12-17：原来用 R 抽、1/2/3 选，现在整块换成真实 UI Button（Canvas 有 GraphicRaycaster，
-    /// 场景里已有 EventSystem + InputSystemUIInputModule）。面板开着时相机仍能拖——视角读的是
+    /// UI 用真实 Button（Canvas 带 GraphicRaycaster）。面板开着时相机仍能拖——视角读的是
     /// Mouse.current.delta，不走 EventSystem，所以按钮接收射线不会抢走镜头控制。
     /// </summary>
     [DisallowMultipleComponent]
@@ -32,7 +30,7 @@ namespace Yujian.Prototype
         [Tooltip("另一个开关键（习惯按 Tab 的话不用改主键）")]
         [SerializeField] private Key alternateKey = Key.Tab;
 
-        [Tooltip("战斗中禁止换装（和升级面板一致：出海前配置）")]
+        [Tooltip("战斗中禁止强化（和升级面板一致：出海前配置）")]
         [SerializeField] private bool blockDuringBattle = true;
 
         [Header("样式")]
@@ -41,8 +39,20 @@ namespace Yujian.Prototype
         [SerializeField] private Color dimColor = new Color(0.62f, 0.66f, 0.72f);
 
         [Header("按钮配色")]
-        [SerializeField] private Color optionButtonColor = new Color(0.18f, 0.21f, 0.28f, 0.98f);
-        [SerializeField] private Color rollButtonColor = new Color(0.36f, 0.27f, 0.11f, 0.98f);
+        [SerializeField] private Color itemButtonColor = new Color(0.18f, 0.21f, 0.28f, 0.98f);
+        [SerializeField] private Color boatButtonColor = new Color(0.14f, 0.3f, 0.34f, 0.98f);
+
+        // 布局（UI 坐标系，Panel 为 1100×620）
+        private const float PanelWidth = 1100f;
+        private const float PanelHeight = 620f;
+
+        // 左栏（x 24 .. 524） / 右栏（x 548 .. 1076）
+        private const float LeftColumnRightOffset = -576f;   // offsetMax.x（1100 - 576 = 524）
+        private const float RightColumnLeftOffset = 548f;    // offsetMin.x
+
+        private const float RowsTop = -110f;
+        private const float RowHeight = 64f;
+        private const float RowGap = 8f;
 
         private PrototypeGrappleLoadout loadout;
         private PrototypeBoatCombat combat;
@@ -50,24 +60,22 @@ namespace Yujian.Prototype
 
         private GameObject canvasRoot;
         private Text headerText;
-        private Text configText;
-        private Text enhanceText;
+        private Text leftTitleText;
+        private Text rightTitleText;
+        private Text boatTitleText;
         private Text hintText;
-        private RectTransform optionsRoot;
-        private readonly Button[] optionButtons = new Button[3];
-        private readonly Text[] optionLabels = new Text[3];
-        private Button rollButton;
-        private Text rollLabel;
+
+        private readonly Button[] typeButtons = new Button[3];
+        private readonly Text[] typeLabels = new Text[3];
+        private readonly Button[] enhanceButtons = new Button[4];
+        private readonly Text[] enhanceLabels = new Text[4];
+        private Button slotButton;
+        private Text slotLabel;
+        private Button boatButton;
+        private Text boatLabel;
+
         private bool built;
         private bool visible;
-
-        /// <summary>当前抽出的选项（最多 3 个）。没有抽取时为空。</summary>
-        private readonly List<GrappleUpgradeOption> options = new List<GrappleUpgradeOption>();
-
-        private bool HasOptions => options.Count > 0;
-
-        /// <summary>当前抽出的选项（只读，供 UI/测试）。</summary>
-        public IReadOnlyList<GrappleUpgradeOption> PendingOptions => options;
 
         /// <summary>窗口是否打开。</summary>
         public bool IsVisible => visible;
@@ -131,7 +139,7 @@ namespace Yujian.Prototype
                 return;
             }
 
-            // 2026-12-17：R / 1 / 2 / 3 键盘操作已取消，改为鼠标点击面板上的按钮
+            // 每帧刷新价格与「金币不足」置灰状态（按钮本体只建一次，不重建对象）
             Refresh();
         }
 
@@ -164,15 +172,19 @@ namespace Yujian.Prototype
             }
         }
 
-        /// <summary>买下或升级一个钩爪类型。</summary>
+        /// <summary>打开（已打开时无副作用）。工作间点击时用它。</summary>
+        public void Open()
+        {
+            if (!visible)
+            {
+                Toggle();
+            }
+        }
+
+        /// <summary>买下或升级一个钩爪类型（Lv.0 → Lv.1 为解锁）。</summary>
         public bool BuyType(GrappleType type)
         {
-            if (loadout == null || IsLockedDuringBattle())
-            {
-                return false;
-            }
-
-            if (loadout.IsMaxed(type))
+            if (loadout == null || IsLockedDuringBattle() || loadout.IsMaxed(type))
             {
                 return false;
             }
@@ -181,6 +193,26 @@ namespace Yujian.Prototype
 
             if (bought)
             {
+                Debug.Log($"[Workbench] 钩爪类型 {type} 升到 Lv.{loadout.GetLevel(type)}。", this);
+                Refresh();
+            }
+
+            return bought;
+        }
+
+        /// <summary>买下一级通用强化。</summary>
+        public bool BuyEnhancement(GrappleEnhancement item)
+        {
+            if (loadout == null || IsLockedDuringBattle())
+            {
+                return false;
+            }
+
+            bool bought = loadout.TryPurchaseEnhancement(item);
+
+            if (bought)
+            {
+                Debug.Log($"[Workbench] 强化 {item} 升到 Lv.{loadout.GetEnhancementLevel(item)}。", this);
                 Refresh();
             }
 
@@ -199,10 +231,34 @@ namespace Yujian.Prototype
 
             if (bought)
             {
+                Debug.Log($"[Workbench] 槽位 +1，当前 {loadout.SlotCount} 只同时发射。", this);
                 Refresh();
             }
 
             return bought;
+        }
+
+        /// <summary>
+        /// 花金币升级船体（局外永久；2026-12-21）：
+        /// 三档 × 10 级，Lv.10→11 / Lv.20→21 是大额跃迁。升级后本趟载重上限立即按新等级算。
+        /// </summary>
+        public bool UpgradeBoat()
+        {
+            if (IsLockedDuringBattle())
+            {
+                return false;
+            }
+
+            bool upgraded = PrototypeBoatCapacity.TryUpgrade(currency);
+
+            if (upgraded)
+            {
+                Debug.Log($"[Workbench] 船体升到 Lv.{PrototypeBoatCapacity.Level}（{PrototypeBoatCapacity.TierName}），" +
+                          $"载重 {PrototypeBoatCapacity.Capacity:N0}。", this);
+                Refresh();
+            }
+
+            return upgraded;
         }
 
         private bool IsLockedDuringBattle()
@@ -210,83 +266,11 @@ namespace Yujian.Prototype
             return blockDuringBattle && combat != null && combat.IsBattleActive;
         }
 
-        /// <summary>花金币抽一组强化选项。已有一组没选完时不允许再抽（避免误费金币）。</summary>
-        public bool RollUpgrade()
-        {
-            if (loadout == null || IsLockedDuringBattle() || HasOptions)
-            {
-                return false;
-            }
-
-            bool rolled = loadout.TryRoll(options);
-
-            if (rolled)
-            {
-                Debug.Log($"[Workbench] 抽到 {options.Count} 项强化，花费 {loadout.GetRollCost()} 之后的价。", this);
-                Refresh();
-            }
-            else
-            {
-                Debug.LogWarning($"[Workbench] 抽取失败：金币 {currency?.CurrentMoney} / 是否已有未选项 {HasOptions}。", this);
-            }
-
-            return rolled;
-        }
-
-        /// <summary>选中第 index 个选项并生效。</summary>
-        public bool PickOption(int index)
-        {
-            if (loadout == null || IsLockedDuringBattle())
-            {
-                return false;
-            }
-
-            if (index < 0 || index >= options.Count)
-            {
-                return false;
-            }
-
-            bool applied = loadout.ApplyUpgradeOption(options[index]);
-
-            // 不论成败都清空：一是防重复领取，二是「已满级」时不该把面板卡死
-            options.Clear();
-            Refresh();
-
-            return applied;
-        }
-
-        /// <summary>打开（已打开时无副作用）。工作间点击时用它。</summary>
-        public void Open()
-        {
-            if (!visible)
-            {
-                Toggle();
-            }
-        }
-
-        /// <summary>购买一级通用强化。返回是否买成。</summary>
-        public bool BuyEnhancement(GrappleEnhancement item)
-        {
-            if (loadout == null || IsLockedDuringBattle())
-            {
-                return false;
-            }
-
-            bool bought = loadout.TryPurchaseEnhancement(item);
-
-            if (bought)
-            {
-                Refresh();
-            }
-
-            return bought;
-        }
-
         // ---------------- 显示 ----------------
 
         private void Refresh()
         {
-            if (configText == null || loadout == null)
+            if (headerText == null || loadout == null)
             {
                 return;
             }
@@ -296,124 +280,130 @@ namespace Yujian.Prototype
             string dim = ColorUtility.ToHtmlStringRGB(dimColor);
 
             headerText.text =
-                $"<b>工作间 · 钩爪强化</b>　<color=#{dim}>金币</color> <color=#{accent}>{money:N0}</color>" +
+                $"<b>工作间 · 船体与钩爪</b>　<color=#{dim}>金币</color> <color=#{accent}>{money:N0}</color>" +
                 $"　<color=#{dim}>钩爪数量</color> {loadout.SlotCount}";
 
-            // 左栏：当前等级一览
-            string left = $"<color=#{dim}>当前等级</color>\n\n";
-            left += $"震动型 Lv.{loadout.GetLevel(GrappleType.Shock)}　" +
-                    $"攻击型 Lv.{loadout.GetLevel(GrappleType.Strike)}\n";
-            left += $"分裂型 Lv.{loadout.GetLevel(GrappleType.Split)}\n\n";
+            RefreshTypeRow(0, GrappleType.Shock, "震动型", money);
+            RefreshTypeRow(1, GrappleType.Strike, "攻击型", money);
+            RefreshTypeRow(2, GrappleType.Split, "分裂型", money);
+            RefreshSlotRow(money);
 
-            left += $"<color=#{dim}>强化</color>\n";
-            left += $"基础伤害 Lv.{loadout.GetEnhancementLevel(GrappleEnhancement.BaseDamage)}\n";
-            left += $"抛出力度 Lv.{loadout.GetEnhancementLevel(GrappleEnhancement.ThrowPower)}\n";
-            left += $"暴击率 Lv.{loadout.GetEnhancementLevel(GrappleEnhancement.CritChance)}\n";
-            left += $"垃圾量 Lv.{loadout.GetEnhancementLevel(GrappleEnhancement.LootGain)}\n\n";
+            RefreshEnhanceRow(0, GrappleEnhancement.BaseDamage, "基础伤害", money);
+            RefreshEnhanceRow(1, GrappleEnhancement.ThrowPower, "抛出力度", money);
+            RefreshEnhanceRow(2, GrappleEnhancement.CritChance, "暴击率", money);
+            RefreshEnhanceRow(3, GrappleEnhancement.LootGain, "垃圾量", money);
 
-            left += $"<color=#{dim}>钩爪数量</color> {loadout.SlotCount} 只（同时发射）";
+            RefreshBoatButton(money);
 
-            configText.text = left;
-
-            // 右栏：强化选择标题（按钮本体在 Build 里建好，这里只更新文字与显隐）
-            if (enhanceText != null)
+            if (hintText != null)
             {
-                enhanceText.text = HasOptions
-                    ? $"<color=#{accent}><b>选一个强化</b></color>　<color=#{dim}>点击按钮立即生效，不选就作废</color>"
-                    : $"<color=#{dim}>强化选择</color>";
+                hintText.text = "点击任意一项花费金币强化　·　船体每 10 级可跃迁（外观大升级）　·　C / Tab 关闭";
             }
-
-            RefreshChoiceButtons(money);
-
-            hintText.text = HasOptions
-                ? "点击选项按钮生效　·　C / Tab 关闭"
-                : "点击「抽取」按钮　·　C / Tab 关闭";
         }
 
-        /// <summary>按当前状态刷新三个选项按钮与抽取按钮的显隐/文字/可用性。每帧调用，不建对象。</summary>
-        private void RefreshChoiceButtons(int money)
+        private void RefreshTypeRow(int index, GrappleType type, string name, int money)
         {
-            int count = options.Count;
+            Button button = typeButtons[index];
+            Text label = typeLabels[index];
 
-            for (int i = 0; i < optionButtons.Length; i++)
-            {
-                Button button = optionButtons[i];
-
-                if (button == null)
-                {
-                    continue;
-                }
-
-                bool show = HasOptions && i < count;
-
-                if (button.gameObject.activeSelf != show)
-                {
-                    button.gameObject.SetActive(show);
-                }
-
-                if (show && optionLabels[i] != null)
-                {
-                    optionLabels[i].text = Describe(options[i]);
-                }
-            }
-
-            if (rollButton == null)
+            if (button == null || label == null)
             {
                 return;
             }
 
-            bool showRoll = !HasOptions;
+            int level = loadout.GetLevel(type);
 
-            if (rollButton.gameObject.activeSelf != showRoll)
+            if (loadout.IsMaxed(type))
             {
-                rollButton.gameObject.SetActive(showRoll);
-            }
-
-            if (!showRoll || rollLabel == null)
-            {
+                ApplyRow(button, label, $"{name}　Lv.{level}（已满级）", false);
                 return;
             }
 
-            int cost = loadout.GetRollCost();
+            int cost = loadout.GetNextUpgradeCost(type);
             bool affordable = money >= cost;
+            string head = level <= 0
+                ? $"{name}　未解锁 → Lv.1"
+                : $"{name}　Lv.{level} → Lv.{level + 1}";
+            string tail = affordable ? $"{cost:N0} 金币" : $"金币不足（需要 {cost:N0}）";
 
-            rollLabel.text = affordable
-                ? $"抽取三项强化（{cost:N0} 金币）"
-                : $"金币不足（需要 {cost:N0} 金币）";
-            rollLabel.color = affordable ? new Color(1f, 0.92f, 0.72f, 1f) : dimColor;
+            ApplyRow(button, label, $"{head}　{tail}", affordable);
+        }
 
-            if (rollButton.interactable != affordable)
+        private void RefreshEnhanceRow(int index, GrappleEnhancement item, string name, int money)
+        {
+            Button button = enhanceButtons[index];
+            Text label = enhanceLabels[index];
+
+            if (button == null || label == null)
             {
-                rollButton.interactable = affordable;
+                return;
             }
+
+            int level = loadout.GetEnhancementLevel(item);
+            int cost = loadout.GetNextEnhancementCost(item);
+            bool affordable = money >= cost;
+            string tail = affordable ? $"{cost:N0} 金币" : $"金币不足（需要 {cost:N0}）";
+
+            ApplyRow(button, label, $"{name}　Lv.{level} → Lv.{level + 1}　{tail}", affordable);
         }
 
-        private string Describe(GrappleUpgradeOption option)
+        private void RefreshSlotRow(int money)
         {
-            GrappleType type = option switch
+            if (slotButton == null || slotLabel == null)
             {
-                GrappleUpgradeOption.ShockLevel => GrappleType.Shock,
-                GrappleUpgradeOption.StrikeLevel => GrappleType.Strike,
-                _ => GrappleType.Split,
-            };
+                return;
+            }
 
-            bool isTypeOption = option == GrappleUpgradeOption.ShockLevel
-                                || option == GrappleUpgradeOption.StrikeLevel
-                                || option == GrappleUpgradeOption.SplitLevel;
+            int slots = loadout.SlotCount;
+            int cost = loadout.GetUnlockSlotCost();
+            bool affordable = money >= cost;
+            string tail = affordable ? $"{cost:N0} 金币" : $"金币不足（需要 {cost:N0}）";
 
-            int level = isTypeOption ? loadout.GetLevel(type) : 0;
-
-            return PrototypeGrappleLoadout.DescribeOption(option, level);
+            ApplyRow(slotButton, slotLabel, $"钩爪槽位　{slots} → {slots + 1} 只　{tail}", affordable);
         }
 
-        private static string NameOf(GrappleType type)
+        /// <summary>船体升级按钮：满级 / 金币不足时置灰并写明原因；跃迁级标注「跃迁 · 外观大升级」。</summary>
+        private void RefreshBoatButton(int money)
         {
-            return type switch
+            if (boatButton == null || boatLabel == null)
             {
-                GrappleType.Shock => "震动型",
-                GrappleType.Strike => "攻击型",
-                _ => "分裂型",
-            };
+                return;
+            }
+
+            if (PrototypeBoatCapacity.IsMaxLevel)
+            {
+                ApplyRow(boatButton, boatLabel,
+                    $"船体 {PrototypeBoatCapacity.TierName} Lv.{PrototypeBoatCapacity.MaxLevel}" +
+                    $"（载重 {PrototypeBoatCapacity.Capacity:N0}）　已满级", false);
+                return;
+            }
+
+            int cost = PrototypeBoatCapacity.NextUpgradeCost;
+            bool affordable = money >= cost;
+            string current = $"船体 {PrototypeBoatCapacity.TierName} Lv.{PrototypeBoatCapacity.Level}" +
+                             $"（载重 {PrototypeBoatCapacity.Capacity:N0}）";
+            string next = PrototypeBoatCapacity.NextIsTierLeap
+                ? $"跃迁！→ {PrototypeBoatCapacity.NextTierName} Lv.{PrototypeBoatCapacity.Level + 1}" +
+                  $"（载重 {PrototypeBoatCapacity.NextCapacity:N0} · 外观大升级）"
+                : $"升级船体 → {PrototypeBoatCapacity.NextTierName} Lv.{PrototypeBoatCapacity.Level + 1}" +
+                  $"（载重 {PrototypeBoatCapacity.NextCapacity:N0}）";
+            string tail = affordable ? $"{cost:N0} 金币" : $"金币不足（需要 {cost:N0}）";
+
+            ApplyRow(boatButton, boatLabel, $"{current}　{next}　{tail}", affordable);
+        }
+
+        private void ApplyRow(Button button, Text label, string text, bool canClick)
+        {
+            if (label != null)
+            {
+                label.text = text;
+                label.color = canClick ? new Color(0.92f, 0.96f, 1f, 1f) : dimColor;
+            }
+
+            if (button != null && button.interactable != canClick)
+            {
+                button.interactable = canClick;
+            }
         }
 
         // ---------------- 构建 ----------------
@@ -448,7 +438,7 @@ namespace Yujian.Prototype
             panelRect.anchorMin = new Vector2(0.5f, 0.5f);
             panelRect.anchorMax = new Vector2(0.5f, 0.5f);
             panelRect.pivot = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = new Vector2(820f, 400f);
+            panelRect.sizeDelta = new Vector2(PanelWidth, PanelHeight);
 
             Image panelImage = panel.GetComponent<Image>();
             panelImage.sprite = RuntimeUISprite.RoundedPanel;
@@ -459,49 +449,60 @@ namespace Yujian.Prototype
 
             // 注意 offsetMin / offsetMax 的 Y 是「下边 / 上边」：
             // 顶端锚点下，下边必须比上边更负。写反会得到负高度，Text 什么都不渲染（面板看着是空的）。
-            // 顶栏
-            headerText = CreateText(panel.transform, "Header", new Vector2(24f, -44f), new Vector2(-24f, -10f), 18,
+            headerText = CreateText(panel.transform, "Header", new Vector2(24f, -48f), new Vector2(-24f, -12f), 20,
                 TextAnchor.UpperLeft);
 
-            // 左栏：当前等级
-            configText = CreateText(panel.transform, "Config", new Vector2(24f, -354f), new Vector2(-432f, -54f), 16,
-                TextAnchor.UpperLeft);
+            // 栏标题
+            leftTitleText = CreateText(panel.transform, "LeftTitle", new Vector2(24f, -102f),
+                new Vector2(LeftColumnRightOffset, -64f), 17, TextAnchor.UpperLeft);
+            leftTitleText.color = dimColor;
+            leftTitleText.text = "钩爪类型与槽位（点击升级）";
 
-            // 右栏：强化选择
-            enhanceText = CreateText(panel.transform, "Enhance", new Vector2(404f, -110f), new Vector2(-24f, -54f), 16,
-                TextAnchor.UpperLeft);
+            rightTitleText = CreateText(panel.transform, "RightTitle", new Vector2(RightColumnLeftOffset, -102f),
+                new Vector2(-24f, -64f), 17, TextAnchor.UpperLeft);
+            rightTitleText.color = dimColor;
+            rightTitleText.text = "通用强化（点击升级）";
 
-            // 右侧按钮区（2026-12-17）：上三格是三个强化选项，下方一格是抽取
-            GameObject optionsObject = new GameObject("Options", typeof(RectTransform));
-            optionsObject.transform.SetParent(panel.transform, false);
+            // 左栏：3 个钩爪类型 + 1 个槽位，每行一个直购按钮
+            CreateRow(typeButtons, typeLabels, 0, panel.transform, "TypeShock",
+                new Vector2(24f, 0f), new Vector2(LeftColumnRightOffset, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyType(GrappleType.Shock));
+            CreateRow(typeButtons, typeLabels, 1, panel.transform, "TypeStrike",
+                new Vector2(24f, 0f), new Vector2(LeftColumnRightOffset, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyType(GrappleType.Strike));
+            CreateRow(typeButtons, typeLabels, 2, panel.transform, "TypeSplit",
+                new Vector2(24f, 0f), new Vector2(LeftColumnRightOffset, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyType(GrappleType.Split));
 
-            optionsRoot = optionsObject.GetComponent<RectTransform>();
-            optionsRoot.anchorMin = new Vector2(0f, 1f);
-            optionsRoot.anchorMax = new Vector2(1f, 1f);
-            optionsRoot.pivot = new Vector2(0f, 1f);
-            optionsRoot.offsetMin = new Vector2(404f, -354f);
-            optionsRoot.offsetMax = new Vector2(-24f, -114f);
+            slotButton = CreateRowAt(panel.transform, "SlotUnlock", 3,
+                new Vector2(24f, 0f), new Vector2(LeftColumnRightOffset, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuySlot(), out slotLabel);
 
-            const float rowHeight = 66f;
-            const float rowGap = 10f;
+            // 右栏：4 项通用强化
+            CreateRow(enhanceButtons, enhanceLabels, 0, panel.transform, "EnhanceBaseDamage",
+                new Vector2(RightColumnLeftOffset, 0f), new Vector2(-24f, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyEnhancement(GrappleEnhancement.BaseDamage));
+            CreateRow(enhanceButtons, enhanceLabels, 1, panel.transform, "EnhanceThrowPower",
+                new Vector2(RightColumnLeftOffset, 0f), new Vector2(-24f, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyEnhancement(GrappleEnhancement.ThrowPower));
+            CreateRow(enhanceButtons, enhanceLabels, 2, panel.transform, "EnhanceCritChance",
+                new Vector2(RightColumnLeftOffset, 0f), new Vector2(-24f, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyEnhancement(GrappleEnhancement.CritChance));
+            CreateRow(enhanceButtons, enhanceLabels, 3, panel.transform, "EnhanceLootGain",
+                new Vector2(RightColumnLeftOffset, 0f), new Vector2(-24f, 0f), RowHeight, RowGap,
+                itemButtonColor, () => BuyEnhancement(GrappleEnhancement.LootGain));
 
-            for (int i = 0; i < optionButtons.Length; i++)
-            {
-                int captured = i;
-                float top = -(i * (rowHeight + rowGap));
+            // 船体（底部整行；升级 / 跃迁）
+            boatTitleText = CreateText(panel.transform, "BoatTitle", new Vector2(24f, -434f),
+                new Vector2(-24f, -400f), 17, TextAnchor.UpperLeft);
+            boatTitleText.color = dimColor;
+            boatTitleText.text = "船体（载重上限；每 10 级一次大额跃迁 + 外观大升级）";
 
-                optionButtons[i] = CreateChoiceButton(optionsRoot, "Option" + (i + 1),
-                    new Vector2(0f, top - rowHeight), new Vector2(0f, top), optionButtonColor,
-                    () => PickOption(captured), out optionLabels[i]);
-
-                optionButtons[i].gameObject.SetActive(false);
-            }
-
-            rollButton = CreateChoiceButton(optionsRoot, "Roll",
-                new Vector2(0f, -74f), new Vector2(0f, 0f), rollButtonColor,
-                () => RollUpgrade(), out rollLabel);
-            rollLabel.fontSize = 20;
-            rollLabel.alignment = TextAnchor.MiddleCenter;
+            boatButton = CreateChoiceButton(panel.transform, "BoatUpgrade",
+                new Vector2(24f, -508f), new Vector2(-24f, -438f), boatButtonColor,
+                () => UpgradeBoat(), out boatLabel);
+            boatLabel.fontSize = 18;
+            boatLabel.alignment = TextAnchor.MiddleCenter;
 
             // 底栏
             hintText = CreateText(panel.transform, "Hint", new Vector2(24f, 12f), new Vector2(-24f, 42f), 14,
@@ -510,7 +511,29 @@ namespace Yujian.Prototype
             canvasRoot = canvasObject;
             canvasObject.SetActive(false);
 
-            Debug.Log("[Workbench] 强化面板已构建（Header / Config / Enhance / Hint 四块文本）。", this);
+            Debug.Log("[Workbench] 逐项直购面板已构建（钩爪类型 3 + 槽位 1 + 通用强化 4 + 船体 1）。", this);
+        }
+
+        private void CreateRow(Button[] buttons, Text[] labels, int index, Transform parent, string name,
+            Vector2 leftAnchorOffsets, Vector2 rightAnchorOffsets, float rowHeight, float rowGap,
+            Color color, UnityAction onClick)
+        {
+            float top = RowsTop - index * (rowHeight + rowGap);
+            Vector2 offsetMin = new Vector2(leftAnchorOffsets.x, top - rowHeight);
+            Vector2 offsetMax = new Vector2(rightAnchorOffsets.x, top);
+
+            buttons[index] = CreateChoiceButton(parent, name, offsetMin, offsetMax, color, onClick, out labels[index]);
+        }
+
+        private Button CreateRowAt(Transform parent, string name, int index, Vector2 leftAnchorOffsets,
+            Vector2 rightAnchorOffsets, float rowHeight, float rowGap, Color color, UnityAction onClick,
+            out Text label)
+        {
+            float top = RowsTop - index * (rowHeight + rowGap);
+            Vector2 offsetMin = new Vector2(leftAnchorOffsets.x, top - rowHeight);
+            Vector2 offsetMax = new Vector2(rightAnchorOffsets.x, top);
+
+            return CreateChoiceButton(parent, name, offsetMin, offsetMax, color, onClick, out label);
         }
 
         /// <summary>

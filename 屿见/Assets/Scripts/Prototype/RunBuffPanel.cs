@@ -26,14 +26,15 @@ namespace Yujian.Prototype
         /// <summary>Canvas 层级：高于钩爪强化窗口 410 / 漂流瓶 420~430，低于战斗 HUD 500。</summary>
         private const int SortingOrder = 460;
 
-        private const float ChoicePanelWidth = 820f;
-        private const float ChoicePanelHeight = 560f;
+        // 2026-12-21：选项按钮放大到两行描述（流派选择：第一行标题 + 第二行 immediately 生效效果）
+        private const float ChoicePanelWidth = 1120f;
+        private const float ChoicePanelHeight = 700f;
         private const float MessagePanelWidth = 760f;
         private const float MessagePanelHeight = 420f;
 
-        private const float OptionHeight = 72f;
-        private const float OptionGap = 12f;
-        private const float OptionSideMargin = 60f;
+        private const float OptionHeight = 120f;
+        private const float OptionGap = 14f;
+        private const float OptionSideMargin = 48f;
         private const float ConfirmButtonWidth = 280f;
         private const float ConfirmButtonHeight = 72f;
         private const int MaxOptions = 3;
@@ -302,7 +303,7 @@ namespace Yujian.Prototype
             }
 
             // 三选一「确认」按钮（先建，方便选项按钮闭包直接引用）
-            float confirmTop = -ChoicePanelHeight + 16f + ConfirmButtonHeight; // -472
+            float confirmTop = -ChoicePanelHeight + 16f + ConfirmButtonHeight;
             BuildActionButton(
                 panelObject.transform, "Confirm", "确认",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
@@ -320,7 +321,7 @@ namespace Yujian.Prototype
             }
             else
             {
-                // 标题底 -66、确认按钮顶 -472，可用高度 406；三个选项块总高 3*72 + 2*12 = 240
+                // 标题底 -66 到确认按钮顶之间的可用高度里，把三个选项块垂直居中
                 float available = (-66f) - (-(ChoicePanelHeight - 16f - ConfirmButtonHeight));
                 float blockHeight = MaxOptions * OptionHeight + (MaxOptions - 1) * OptionGap;
                 optionsTop = -66f - (available - blockHeight) * 0.5f;
@@ -340,9 +341,15 @@ namespace Yujian.Prototype
                     new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
                     new Vector2(OptionSideMargin, top - OptionHeight),
                     new Vector2(-OptionSideMargin, top),
-                    optionNormalColor, 24,
+                    optionNormalColor, 21,
                     () => SelectOption(captured, optionImages, confirmButton, confirmImage, confirmLabel),
                     out Button optionButton, out Image optionImage, out Text optionLabel);
+
+                // 两行描述的选项用左对齐，读起来比居中自然
+                if (optionLabel != null)
+                {
+                    optionLabel.alignment = TextAnchor.MiddleLeft;
+                }
 
                 if (optionImage != null)
                 {

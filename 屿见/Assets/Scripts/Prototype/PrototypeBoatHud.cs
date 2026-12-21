@@ -86,6 +86,12 @@ namespace Yujian.Prototype
             anchor = TextAnchor.UpperCenter,
         };
 
+        [Header("讨海等级累积条（2026-12-21 局内成长触发；在成长提示下方）")]
+        public Vector2 seaBarOffset = new Vector2(0f, -182f);
+        public Vector2 seaBarSize = new Vector2(520f, 12f);
+        public Color seaBarBackColor = new Color(0f, 0f, 0f, 0.55f);
+        public Color seaBarFillColor = new Color(0.95f, 0.78f, 0.35f, 1f);
+
         [Header("攻击槽")]
         [Tooltip("底板相对屏幕中心的偏移（负值 = 往下）")]
         public Vector2 gaugeOffset = new Vector2(0f, -190f);
@@ -130,6 +136,20 @@ namespace Yujian.Prototype
 
         [Tooltip("伤害数字停留时间（秒）")]
         [Min(0.1f)] public float damageFlashSeconds = 0.9f;
+
+        [Header("临时警告（满载等）")]
+        public HudTextStyle warning = new HudTextStyle
+        {
+            content = string.Empty,
+            fontSize = 30,
+            color = new Color(1f, 0.55f, 0.35f, 1f),
+            anchoredPosition = new Vector2(0f, 250f),
+            sizeDelta = new Vector2(980f, 60f),
+            anchor = TextAnchor.MiddleCenter,
+        };
+
+        [Tooltip("警告停留时间（秒）")]
+        [Min(0.1f)] public float warningFlashSeconds = 1.8f;
 
         [Header("浮动伤害数字（锚在钩爪咬住的世界坐标）")]
         [Tooltip("同屏最多几个；超出后复用最旧的那个，不会无限生成")]
@@ -192,10 +212,14 @@ namespace Yujian.Prototype
         private Text stateText;
         private Text growthHintText;
         private Text damageText;
+        private Text warningText;
+        private float warningTimer;
         private Text ropeText;
         private Text trashText;
         private Text netText;
         private Image gaugeFill;
+        private Image seaBarFill;
+        private RectTransform seaBarRoot;
         private float damageTimer;
         private bool built;
         private RectTransform canvasRect;
@@ -212,6 +236,9 @@ namespace Yujian.Prototype
 
         private readonly List<FloatingEntry> floatingEntries = new List<FloatingEntry>();
         private GameObject canvasRoot;
+
+        /// <summary>最近一次警告文案（测试/调试用）。</summary>
+        public string LastWarning { get; private set; } = string.Empty;
 
         /// <summary>
         /// 战斗 HUD 的 Canvas。给场景接管用：接管时要排除它，否则第二次进战斗
@@ -320,6 +347,24 @@ namespace Yujian.Prototype
             growthHintText = CreateText(root, "GrowthHint", growthHint);
             PlaceFromStyle(growthHintText.rectTransform, growthHint);
 
+            // 讨海等级累积条（成长提示下方，和攻击槽是两条不同含义的条）
+            Image seaBarBack = CreateImage(root, "SeaProgressBack", seaBarBackColor);
+            PlaceTopCentered(seaBarBack.rectTransform, seaBarOffset, seaBarSize);
+            seaBarRoot = seaBarBack.rectTransform;
+
+            seaBarFill = CreateImage(seaBarBack.transform, "SeaProgressFill", seaBarFillColor);
+            seaBarFill.type = Image.Type.Filled;
+            seaBarFill.fillMethod = Image.FillMethod.Horizontal;
+            seaBarFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            seaBarFill.fillAmount = 0f;
+
+            RectTransform seaFillRect = seaBarFill.rectTransform;
+            seaFillRect.anchorMin = Vector2.zero;
+            seaFillRect.anchorMax = Vector2.one;
+            seaFillRect.pivot = new Vector2(0.5f, 0.5f);
+            seaFillRect.offsetMin = new Vector2(1f, 1f);
+            seaFillRect.offsetMax = new Vector2(-1f, -1f);
+
             // 攻击槽：底板 + 填充
             Image gaugeBack = CreateImage(root, "GaugeBack", gaugeBackColor);
             PlaceCentered(gaugeBack.rectTransform, gaugeOffset, gaugeSize);
@@ -349,6 +394,11 @@ namespace Yujian.Prototype
             damageText = CreateText(root, "Damage", damage);
             PlaceFromStyle(damageText.rectTransform, damage);
 
+            // 临时警告（满载等）
+            warningText = CreateText(root, "Warning", warning);
+            PlaceFromStyle(warningText.rectTransform, warning);
+            warningText.text = string.Empty;
+
             // 渔网状态（右上角）
             netText = CreateText(root, "Net", net);
             PlaceFromStyle(netText.rectTransform, net);
@@ -365,7 +415,46 @@ namespace Yujian.Prototype
         private void Update()
         {
             TickDamageFlash();
+            TickWarning();
             TickFloatingDamage();
+        }
+
+        /// <summary>临时警告（如：垃圾背包已满）。停留 warningFlashSeconds 后淡出。</summary>
+        public void FlashWarning(string message)
+        {
+            LastWarning = message ?? string.Empty;
+
+            if (warningText == null)
+            {
+                return;
+            }
+
+            warningText.text = LastWarning;
+            warningText.color = warning.color;
+            warningTimer = warningFlashSeconds;
+        }
+
+        private void TickWarning()
+        {
+            if (warningText == null)
+            {
+                return;
+            }
+
+            if (warningTimer <= 0f)
+            {
+                if (warningText.text.Length != 0)
+                {
+                    warningText.text = string.Empty;
+                }
+
+                return;
+            }
+
+            warningTimer -= Time.deltaTime;
+            float alpha = Mathf.Clamp01(warningTimer / Mathf.Max(0.01f, warningFlashSeconds));
+            Color color = warning.color;
+            warningText.color = new Color(color.r, color.g, color.b, alpha);
         }
 
         private void TickDamageFlash()
@@ -420,6 +509,20 @@ namespace Yujian.Prototype
 
             gaugeFill.fillAmount = Mathf.Clamp01(ratio);
             gaugeFill.color = color;
+        }
+
+        /// <summary>讨海等级累积条（0~1）。visible=false 时整条隐藏（例如模型关闭）。</summary>
+        public void SetSeaProgress(float ratio, bool visible)
+        {
+            if (seaBarRoot != null && seaBarRoot.gameObject.activeSelf != visible)
+            {
+                seaBarRoot.gameObject.SetActive(visible);
+            }
+
+            if (seaBarFill != null)
+            {
+                seaBarFill.fillAmount = visible ? Mathf.Clamp01(ratio) : 0f;
+            }
         }
 
         /// <summary>绳长显示。绳子没有上限，所以只报当前长度。</summary>
@@ -681,6 +784,15 @@ namespace Yujian.Prototype
             rect.anchorMin = new Vector2(0.5f, 0.5f);
             rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+        }
+
+        private static void PlaceTopCentered(RectTransform rect, Vector2 position, Vector2 size)
+        {
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
         }

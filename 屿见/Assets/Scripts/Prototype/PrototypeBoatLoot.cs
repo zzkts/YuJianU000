@@ -28,10 +28,15 @@ namespace Yujian.Prototype
         [Tooltip("垃圾方块的尺寸范围（米）")]
         [SerializeField] private Vector2 pieceScaleRange = new Vector2(0.42f, 0.6f);
 
+        [Header("满载提示（船体载重来自 PrototypeBoatCapacity）")]
+        [Tooltip("满载后靠近垃圾时「已满」提示的最短间隔（秒），防止每帧刷屏")]
+        [SerializeField, Min(0f)] private float fullNoticeInterval = 1.5f;
+
         private readonly List<PrototypeBoatTrash> loose = new List<PrototypeBoatTrash>();
         private PrototypeBoatHud hud;
         private PrototypeGrappleLoadout loadout;
         private float waterLevel = -1.4f;
+        private float lastFullNoticeTime = -999f;
 
         /// <summary>
         /// 退出战斗时清掉海面上还没被捡走的垃圾，并把累计数归零。
@@ -51,10 +56,17 @@ namespace Yujian.Prototype
 
             loose.Clear();
             Collected = 0;
+            lastFullNoticeTime = -999f;
         }
 
         /// <summary>累计回收数量。</summary>
         public int Collected { get; private set; }
+
+        /// <summary>本趟载重上限（= 船只等级当前载重，局外永久）。</summary>
+        public int Capacity => PrototypeBoatCapacity.Capacity;
+
+        /// <summary>本趟是否已装满（达到载重上限，不能再拾取）。</summary>
+        public bool IsFull => Collected >= Capacity;
 
         /// <summary>
         /// 取走本轮累计数并清零。
@@ -93,7 +105,10 @@ namespace Yujian.Prototype
         /// </summary>
         public void SpawnForEnemy(Vector3 position)
         {
-            int count = lootPerEnemy + (loadout != null ? loadout.GetLootBonus() : 0);
+            // 2026-12-19：模型② 通用强化「击碎多掉 1 块垃圾/层」也加在这里（非模型②时为 0）
+            int count = lootPerEnemy
+                        + (loadout != null ? loadout.GetLootBonus() : 0)
+                        + PrototypeGrowthModelFlow.GetExtraLootPerKill();
 
             if (count <= 0)
             {
@@ -176,10 +191,49 @@ namespace Yujian.Prototype
                     continue;
                 }
 
-                if (piece.Collect())
+                if (TryCollectPiece(piece))
                 {
                     loose.RemoveAt(i);
                 }
+            }
+        }
+
+        /// <summary>
+        /// 尝试收走一块垃圾（船压过去 / 渔网都走这里）：
+        ///   · 已满载 → 不收，HUD 提示「垃圾背包已满，无法再承载」（节流）；
+        ///   · 否则标记收走并触发 Collected 事件 → <see cref="AddCollected"/>。
+        /// </summary>
+        public bool TryCollectPiece(PrototypeBoatTrash piece)
+        {
+            if (piece == null || piece.IsCollected)
+            {
+                return false;
+            }
+
+            if (IsFull)
+            {
+                NotifyFull();
+                return false;
+            }
+
+            return piece.Collect();
+        }
+
+        /// <summary>满载提示（带节流）。</summary>
+        public void NotifyFull()
+        {
+            float now = Time.time;
+
+            if (now >= lastFullNoticeTime && now - lastFullNoticeTime < fullNoticeInterval)
+            {
+                return;
+            }
+
+            lastFullNoticeTime = now;
+
+            if (hud != null)
+            {
+                hud.FlashWarning($"垃圾背包已满，无法再承载（{Collected:N0}/{Capacity:N0}）· 回岛卸货或升级船只");
             }
         }
 
@@ -200,14 +254,40 @@ namespace Yujian.Prototype
         /// </summary>
         public void AddCollected()
         {
+            int capacity = Capacity;
+
+            // 已满载：不增加、不涨讨海条，只做提示
+            if (Collected >= capacity)
+            {
+                NotifyFull();
+                return;
+            }
+
             int min = Mathf.Max(1, unitsPerPieceMin);
             int max = Mathf.Max(min, unitsPerPieceMax);
 
-            Collected += Random.Range(min, max + 1);
+            int units = Random.Range(min, max + 1);
+            int remaining = capacity - Collected;
+
+            // 最后一块装不下全部时只装到满载为止（不会超过载重上限）
+            if (units > remaining)
+            {
+                units = remaining;
+            }
+
+            Collected += units;
+
+            // 2026-12-21：局内成长（两模型共用）的触发 = 垃圾累积条；这里就是唯一的「拾取垃圾」入口
+            PrototypeGrowthModelFlow.NotifyGarbageCollected(units);
 
             if (hud != null)
             {
                 hud.SetTrashCount(Collected);
+            }
+
+            if (Collected >= capacity)
+            {
+                NotifyFull();
             }
         }
     }

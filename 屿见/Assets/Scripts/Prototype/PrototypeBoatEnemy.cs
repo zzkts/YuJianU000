@@ -270,6 +270,12 @@ namespace Yujian.Prototype
 
         private void Update()
         {
+            // 2026-12-21：强化选择 / 工作间面板打开时暂停世界（与 PrototypeBoatCombat.Update 同一口径）
+            if (RunBuffPanel.IsOpen || BoatWorkbenchUI.IsOpen)
+            {
+                return;
+            }
+
             if (dead)
             {
                 respawnTimer -= Time.deltaTime;

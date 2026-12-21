@@ -4,50 +4,58 @@ using UnityEngine;
 namespace Yujian.Prototype
 {
     /// <summary>
-    /// 渔网（2026-12-04，第三版：抛出的实体落点）。
+    /// 渔网（2026-12-21 第四版：单点撒网 + 逐块慢回收 + 多网结构）。
     ///
-    /// 玩法：右键抛出「渔网点」，一共可以抛两个。点带重力，飞出去是抛物线，落进海里留下落点。
-    /// **玩家位置 + 两个落点**围出的三角形里的**可回收垃圾**被收走。
+    /// 玩法：右键**按住** = 瞄准（抛物线轨迹 + 落点圆），**松开右键** = 抛出一张网。
+    /// 网飞到海面落水后散开成一个圆（半径 <see cref="circleRadius"/>，含成长加成），
+    /// 把圆内的可回收垃圾**锁定成名册**，再按收网速度**一块一块慢慢收走**。
     ///
-    /// **渔网不伤聚合体**。聚合体是不可回收的壳，只有钩爪能打碎它；
-    /// 打碎之后散落出来的可回收垃圾，才是渔网该收的东西。这条分工是刻意的：
-    /// 如果渔网也能打碎，钩爪那 4~6 秒的拉锯就没有存在意义了。
+    /// 旧的「两个点 + 玩家围成三角形」模式已按用户要求（2026-12-21）删除，只保留单点圆形网。
     ///
-    /// 和上一版的区别：上一版是「准星射线直接和海面求交」，点一下就出现在交点，
-    /// 没有飞行时间也没有抛物线。这一版是**真的扔出去**——落点由初速、仰角、重力算出来，
-    /// 玩家得预判，两个点也可以先后落地。
+    /// **渔网不伤聚合体**：聚合体是不可回收的壳，只有钩爪能打碎它；
+    /// 打碎之后散落出来的可回收垃圾，才是渔网该收的东西。
     ///
-    /// 抛射方向 = 相机偏航 +（相机俯仰 + <see cref="launchLiftDegrees"/>）的仰角。
-    /// 为什么要加这个抬升：第一人称低头看水面是常态，纯按相机方向抛会直接砸在船头几米处，
-    /// 抛物线根本看不出来。加 18° 之后，低头瞄水面也能抛出十几二十米。
+    /// **回收节奏**（用户拍板：沿用原本的收网速度公式）：
+    ///   · 收网速度沿用 12-05 拍板的 B 方案（线性，修正回被回退的旧版）：
+    ///       v = 基础力度 × (1 + 调节指数 × N) × 成长倍率，N = 落水时锁定的垃圾总数；
+    ///   · 每块的回收间隔 = 落水点到船的水平距离 ÷ v（落水那一刻算定）。
+    ///     即「每收一块 = 网从落点收回船跑一趟的时间」：垃圾越多收得越快（B 公式），
+    ///     网撒得越远单块越慢；总回收时长约为 锁定数 × 距离 ÷ v。
+    ///
+    /// **多网结构**：每张已落水的网是独立的 <see cref="NetInstance"/>（各自的圆环、名单、计时）。
+    /// 同时能存在几张由 <see cref="maxActiveNets"/> 控制（默认 1；以后调大即可同时抛多张）。
+    /// 两张网重叠时，同一块垃圾只归先落水的那张（先到先得，第二张不重复锁、不重复计数）。
     /// </summary>
     [DisallowMultipleComponent]
     public class PrototypeBoatNet : MonoBehaviour
     {
-        /// <summary>渔网操作模式（2026-12-17）。按 I 在两种之间切换。</summary>
-        public enum NetMode
-        {
-            /// <summary>旧：抛两个点，船 + 两点围成三角形。</summary>
-            Triangle = 0,
-
-            /// <summary>新：抛一个点，空中绽开圆形网（半径 0→5），落水瞬间按圆收集垃圾。</summary>
-            CircleBloom = 1,
-        }
-
+        /// <summary>飞行中的一发网（抛物线 + 拖尾 + 空中绽放的圆环）。</summary>
         private class InFlight
         {
             public GameObject Body;
             public LineRenderer Trail;
             public List<Vector3> TrailPoints;
+            public LineRenderer Bloom;
             public Vector3 Position;
             public Vector3 Velocity;
             public float Elapsed;
-
-            /// <summary>这一发是按哪种模式抛的（飞行中可能被切模式，落点判定跟这一发走）。</summary>
-            public NetMode Mode;
-
-            /// <summary>预测飞行时间：圆形网按它把半径从 0 平滑长到最大，落水时正好最大。</summary>
             public float ExpectedFlightTime;
+        }
+
+        /// <summary>一张已经落水的网：落点、半径、锁定的垃圾名单、逐块回收的计时。</summary>
+        private class NetInstance
+        {
+            public Vector3 Center;
+            public float Radius;
+            public LineRenderer Circle;
+            public readonly List<PrototypeBoatTrash> Targets = new List<PrototypeBoatTrash>();
+            public int NextIndex;
+            public float Interval;
+            public float Timer;
+            public float Speed;
+            public int Collected;
+            public float Linger;
+            public bool Settled;
         }
 
         [Header("抛射")]
@@ -69,132 +77,95 @@ namespace Yujian.Prototype
         [Tooltip("飞行超时（秒）。超时按落水处理，防止极端参数下永远不落地")]
         [SerializeField, Min(0.5f)] private float maxFlightSeconds = 4f;
 
-        [Header("圆形绽放网（2026-12-17 第二种模式）")]
-        [Tooltip("圆形网最终半径（米）。半径在整个飞行过程里从 0 平滑长到这个值，落水那一刻最大")]
+        [Header("撒网")]
+        [Tooltip("渔网落水后散开的圆半径（米）。含渔网半径成长加成后为实际生效半径")]
         [SerializeField, Min(0.5f)] private float circleRadius = 5f;
 
-        [Header("回收")]
-        [Tooltip("三角形最小面积（平方米）。低于它说明两个落点几乎重合，收不到东西")]
-        [SerializeField, Min(0f)] private float minArea = 0.5f;
+        [Tooltip("同时最多存在几张网（飞行中 + 未收完的）。默认 1；调大即可同时抛多张")]
+        [SerializeField, Min(1)] private int maxActiveNets = 1;
 
-        [Header("收网")]
-        [Tooltip("调节指数（默认 0.9）。收回速度 = 基础力度 × (1 + 调节指数 × 网到的垃圾数)。" +
-                 "2026-12-05 从「0.9 的垃圾数次方」改成线性，指数会让垃圾一多就永远收不回")]
+        [Header("回收")]
+        [Tooltip("调节指数（默认 0.9）。收网速度 = 基础力度 × (1 + 调节指数 × 锁定垃圾数) × 成长倍率。" +
+                 "2026-12-05 拍板的 B 方案（线性）；2026-12-21 修正回被回退的旧指数版")]
         [SerializeField, Min(0f)] private float retractIndex = 0.9f;
 
         [Tooltip("基础力度（默认 10）")]
-        [SerializeField, Min(0f)] private float retractBaseSpeed = 10f;
+        [SerializeField, Min(0.01f)] private float retractBaseSpeed = 10f;
 
-        [Tooltip("收网完成后网面残留多久（纯表现）")]
+        [Tooltip("收网完成后圆环残留多久（纯表现）")]
         [SerializeField, Min(0f)] private float flashSeconds = 0.7f;
 
         [Header("调试")]
-        [Tooltip("每次结算打一行日志：收了几块垃圾、三角形面积多大。" +
-                 "「网里没东西」和「根本没触发结算」靠这行区分")]
+        [Tooltip("落水、收网完成时各打一行日志")]
         [SerializeField] private bool debugLog = true;
 
         [Header("表现")]
         [SerializeField] private Color previewColor = new Color(0.45f, 0.95f, 1f, 0.85f);
         [SerializeField] private Color flashColor = new Color(1f, 0.95f, 0.6f, 1f);
-        [SerializeField] private Color markerColor = new Color(0.45f, 0.95f, 1f, 1f);
-        [SerializeField, Min(0.1f)] private float markerRadius = 0.9f;
         [SerializeField, Min(0.1f)] private float projectileScale = 0.45f;
 
         private Camera viewCamera;
         private Transform boat;
         private PrototypeBoatHud hud;
+        private PrototypeBoatLoot loot;
         private float waterLevel = -1.4f;
 
         private LineRenderer areaLine;
         private LineRenderer trajectoryLine;
-        private Material trajectoryMaterial;
         private Material areaMaterial;
-        private Material markerMaterial;
+        private Material areaFlashMaterial;
+        private Material trajectoryMaterial;
         private Material projectileMaterial;
+        private Material trailMaterial;
 
         private readonly List<InFlight> flying = new List<InFlight>();
-        private readonly List<Vector3> landedPoints = new List<Vector3>();
-        private readonly List<GameObject> markers = new List<GameObject>();
+        private readonly List<NetInstance> activeNets = new List<NetInstance>();
 
-        private NetMode mode = NetMode.Triangle;
-
-        /// <summary>右键按住中（2026-12-18）：显示抛物线轨迹 + 落点圆；抬起右键才真正抛网。</summary>
+        /// <summary>右键按住中：显示抛物线轨迹 + 落点圆；抬起右键才真正抛网。</summary>
         private bool aiming;
 
-        private float flashTimer;
-        private bool retracting;
-        private float retractSpeed;
-        private int retractTrashCount;
+        /// <summary>是否正在按住右键瞄准（HUD 与测试可读）。</summary>
+        public bool IsAiming => aiming;
 
-        /// <summary>
-        /// 退出战斗时清掉落点、标记和在飞的网。
-        ///
-        /// 落点标记是**持久存在**的（第一次抛网定下边，第二次成网才清），
-        /// 不清的话下次进战斗会看到海面上留着上一轮的两根杆子，
-        /// 而且第一网会直接当成「第二条边」结算。
-        /// </summary>
-        public void ResetForBattle()
-        {
-            for (int i = 0; i < markers.Count; i++)
-            {
-                if (markers[i] != null)
-                {
-                    Destroy(markers[i]);
-                }
-            }
-
-            markers.Clear();
-            landedPoints.Clear();
-            flying.Clear();
-
-            flashTimer = 0f;
-            retracting = false;
-            aiming = false;
-            retractSpeed = 0f;
-            retractTrashCount = 0;
-            HideArea();
-            HidePreview();
-        }
-
-        /// <summary>本次回收了几块可回收垃圾。</summary>
+        /// <summary>最近一张收完的网实际回收了几块。</summary>
         public int LastCollected { get; private set; }
 
-        /// <summary>累计回收数量。</summary>
+        /// <summary>累计回收数量（所有网合计）。</summary>
         public int TotalCollected { get; private set; }
 
-        /// <summary>已经落地的点数（0~2）。</summary>
-        public int LandedCount => landedPoints.Count;
+        /// <summary>同时最多存在几张网。</summary>
+        public int MaxActiveNets => maxActiveNets;
 
-        /// <summary>当前渔网操作模式。</summary>
-        public NetMode Mode => mode;
+        /// <summary>还没收完的网数量（已结算、只剩圆环淡出的不算）。</summary>
+        public int ActiveNetCount
+        {
+            get
+            {
+                int count = 0;
 
-        /// <summary>当前生效的圆网半径 = 基础圆网半径 + 出海成长加成（方案 A/B/关闭 都安全）。</summary>
+                for (int i = 0; i < activeNets.Count; i++)
+                {
+                    if (!activeNets[i].Settled)
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+        }
+
+        /// <summary>当前是否还能再抛一张（飞行中 + 未收完的网 < 上限）。</summary>
+        private bool CanThrow => flying.Count + ActiveNetCount < maxActiveNets;
+
+        /// <summary>当前生效的圆网半径 = 基础半径 + 渔网半径成长加成。</summary>
         private float EffectiveCircleRadius => circleRadius + PrototypeGrowthModifiers.NetRadiusBonus;
 
         /// <summary>
-        /// I 键：在「三角网」和「圆形绽放网」之间切换。
-        /// 正在收网时忽略（收网是上一次抛网的尾巴，等它收完再切）；切换时清掉还没结算的抛射物与落点。
+        /// 退出战斗 / 重进战斗时清干净：在飞的网、已落水的网、圆环、预览全部销毁。
+        /// 不清的话下次进战斗海面上会留着上一轮的圆环，垃圾也不再刷新。
         /// </summary>
-        public void ToggleMode()
-        {
-            if (retracting)
-            {
-                return;
-            }
-
-            mode = mode == NetMode.Triangle ? NetMode.CircleBloom : NetMode.Triangle;
-            CancelPendingShots();
-
-            if (debugLog)
-            {
-                Debug.Log("[Net] 切换操作模式：" +
-                          (mode == NetMode.CircleBloom ? "圆形绽放网（单点，落水瞬间按圆收集）" : "三角网（两点）"), this);
-            }
-
-            UpdateHud();
-        }
-
-        private void CancelPendingShots()
+        public void ResetForBattle()
         {
             for (int i = 0; i < flying.Count; i++)
             {
@@ -202,10 +173,20 @@ namespace Yujian.Prototype
             }
 
             flying.Clear();
-            landedPoints.Clear();
-            ClearMarkers();
+
+            for (int i = 0; i < activeNets.Count; i++)
+            {
+                DestroyCircle(activeNets[i].Circle);
+            }
+
+            activeNets.Clear();
+
+            aiming = false;
+            LastCollected = 0;
+
             HideArea();
-            flashTimer = 0f;
+            HidePreview();
+            UpdateHud();
         }
 
         /// <summary>由 <see cref="PrototypeBoatCombat"/> 注入依赖。</summary>
@@ -216,61 +197,66 @@ namespace Yujian.Prototype
             hud = boatHud;
             waterLevel = waterY;
 
-            BuildAreaLine();
-            BuildTrajectoryLine();
-            markerMaterial = PrototypeBoatMaterials.CreateUnlit(markerColor, "NetMarkerRuntime");
+            // 2026-12-21：满载判定（船体载重）在同物体的战利品组件上；没有就直接收（测试/旧场景兼容）
+            if (loot == null)
+            {
+                loot = GetComponent<PrototypeBoatLoot>();
+            }
+
+            areaMaterial = PrototypeBoatMaterials.CreateUnlit(previewColor, "NetAreaRuntime");
+            areaFlashMaterial = PrototypeBoatMaterials.CreateUnlit(flashColor, "NetAreaFlashRuntime");
+            trajectoryMaterial = PrototypeBoatMaterials.CreateUnlit(previewColor, "NetTrajectoryRuntime");
             projectileMaterial = PrototypeBoatMaterials.CreateUnlit(new Color(0.85f, 0.98f, 1f, 1f), "NetPointRuntime");
+            trailMaterial = PrototypeBoatMaterials.CreateUnlit(Color.white, "NetTrailRuntime");
+
+            areaLine = BuildCircleLine("NetArea");
+            trajectoryLine = BuildTrajectoryLine();
 
             UpdateHud();
         }
 
-        private void BuildAreaLine()
+        /// <summary>圆环线（落点预览 / 网上绽放环 / 已落水网的圈）。每张网各一条，互不覆盖。</summary>
+        private LineRenderer BuildCircleLine(string objectName)
         {
-            GameObject lineObject = new GameObject("NetArea");
+            GameObject lineObject = new GameObject(objectName);
             lineObject.transform.SetParent(transform, false);
 
-            areaLine = lineObject.AddComponent<LineRenderer>();
-            areaLine.useWorldSpace = true;
-            areaLine.loop = false;
-            areaLine.startWidth = 0.22f;
-            areaLine.endWidth = 0.22f;
-            areaLine.numCapVertices = 3;
-            areaLine.alignment = LineAlignment.View;
-            areaLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            areaLine.receiveShadows = false;
-            areaLine.positionCount = 0;
-
-            areaMaterial = PrototypeBoatMaterials.CreateUnlit(previewColor, "NetAreaRuntime");
-            areaLine.material = areaMaterial;
-            areaLine.enabled = false;
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.loop = false;
+            line.startWidth = 0.22f;
+            line.endWidth = 0.22f;
+            line.numCapVertices = 3;
+            line.alignment = LineAlignment.View;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.positionCount = 0;
+            line.sharedMaterial = areaMaterial;
+            return line;
         }
 
-        private void BuildTrajectoryLine()
+        private LineRenderer BuildTrajectoryLine()
         {
             GameObject lineObject = new GameObject("NetTrajectory");
             lineObject.transform.SetParent(transform, false);
 
-            trajectoryLine = lineObject.AddComponent<LineRenderer>();
-            trajectoryLine.useWorldSpace = true;
-            trajectoryLine.loop = false;
-            trajectoryLine.startWidth = 0.10f;
-            trajectoryLine.endWidth = 0.04f;
-            trajectoryLine.numCapVertices = 2;
-            trajectoryLine.alignment = LineAlignment.View;
-            trajectoryLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            trajectoryLine.receiveShadows = false;
-            trajectoryLine.positionCount = 0;
-
-            trajectoryMaterial = PrototypeBoatMaterials.CreateUnlit(previewColor, "NetTrajectoryRuntime");
-            trajectoryLine.material = trajectoryMaterial;
-            trajectoryLine.enabled = false;
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.loop = false;
+            line.startWidth = 0.10f;
+            line.endWidth = 0.04f;
+            line.numCapVertices = 2;
+            line.alignment = LineAlignment.View;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.positionCount = 0;
+            line.sharedMaterial = trajectoryMaterial;
+            line.enabled = false;
+            return line;
         }
 
-        /// <summary>是否正在按住右键瞄准（HUD 与测试可读）。</summary>
-        public bool IsAiming => aiming;
-
         /// <summary>
-        /// 右键按下（2026-12-18）：只是进入瞄准，**不抛**。
+        /// 右键按下：只是进入瞄准，**不抛**。
         /// 按住期间 Tick 每帧按当前相机姿态重画「抛物线 + 落点圆」，让玩家看到会落在哪、能罩多大。
         /// </summary>
         public void PressNet()
@@ -280,10 +266,7 @@ namespace Yujian.Prototype
             UpdateHud();
         }
 
-        /// <summary>
-        /// 右键抬起：才真正抛网。传 false = 抬起时无权抛（比如已退出瞄准），保持不抛。
-        /// 抛完退出瞄准并收起预览。
-        /// </summary>
+        /// <summary>右键抬起：才真正抛网。抛完退出瞄准并收起预览。</summary>
         public void ReleaseNet()
         {
             if (!aiming)
@@ -299,21 +282,7 @@ namespace Yujian.Prototype
                 return;
             }
 
-            if (retracting)
-            {
-                return;
-            }
-
-            if (mode == NetMode.CircleBloom)
-            {
-                // 圆形网一次只抛一张：在飞的还没落水就先不叠第二张
-                if (flying.Count > 0)
-                {
-                    UpdateHud();
-                    return;
-                }
-            }
-            else if (landedPoints.Count + flying.Count >= 2)
+            if (!CanThrow)
             {
                 UpdateHud();
                 return;
@@ -323,14 +292,15 @@ namespace Yujian.Prototype
             UpdateHud();
         }
 
-        /// <summary>取消瞄准（例如进入收网、退出战斗）：不抛、不留预览。</summary>
+        /// <summary>取消瞄准（例如鼠标被解锁 / 退出战斗）：不抛、不留预览。</summary>
         public void CancelAim()
         {
             aiming = false;
             HidePreview();
+            UpdateHud();
         }
 
-        /// <summary>旧入口保留：直接抛一个渔网点（不经过按住-松开）。测试与外部脚本用。</summary>
+        /// <summary>旧入口保留：直接抛一张渔网（不经过按住-松开）。测试与外部脚本用。</summary>
         public void PressNetImmediate()
         {
             if (boat == null || viewCamera == null)
@@ -338,20 +308,7 @@ namespace Yujian.Prototype
                 return;
             }
 
-            if (retracting)
-            {
-                return;
-            }
-
-            if (mode == NetMode.CircleBloom)
-            {
-                // 圆形网一次只抛一张：在飞的还没落水就先不叠第二张
-                if (flying.Count > 0)
-                {
-                    return;
-                }
-            }
-            else if (landedPoints.Count + flying.Count >= 2)
+            if (!CanThrow)
             {
                 return;
             }
@@ -403,14 +360,12 @@ namespace Yujian.Prototype
                 Velocity = launchVelocity,
                 TrailPoints = new List<Vector3>(),
                 Trail = BuildTrail(body.transform),
-                Mode = mode,
-                ExpectedFlightTime = mode == NetMode.CircleBloom
-                    ? EstimateFlightTime(launchPoint, launchVelocity)
-                    : 0f,
+                Bloom = BuildCircleLine("NetBloom"),
+                ExpectedFlightTime = EstimateFlightTime(launchPoint, launchVelocity),
             });
         }
 
-        private static LineRenderer BuildTrail(Transform parent)
+        private LineRenderer BuildTrail(Transform parent)
         {
             GameObject trailObject = new GameObject("Trail");
             trailObject.transform.SetParent(parent, false);
@@ -424,99 +379,26 @@ namespace Yujian.Prototype
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             trail.receiveShadows = false;
             trail.positionCount = 0;
-
-            trail.material = PrototypeBoatMaterials.CreateUnlit(Color.white, "NetTrailRuntime");
+            trail.sharedMaterial = trailMaterial;
             return trail;
         }
 
         /// <summary>
-        /// 每帧推进：抛射物飞行、冷却、预览。
+        /// 每帧推进：抛射物飞行、已落水网的逐块回收、瞄准预览。
         /// **只由 <see cref="PrototypeBoatCombat"/> 调用**，本类不写 Update——
         /// 两处都调会让抛物线以两倍速下落，这是最容易写出来又最难看出来的一种 bug。
         /// </summary>
         public void Tick(float deltaTime)
         {
             AdvanceProjectiles(deltaTime);
+            AdvanceNets(deltaTime);
 
             if (aiming)
             {
                 UpdateAimPreview();
             }
 
-            if (flashTimer > 0f)
-            {
-                flashTimer -= deltaTime;
-
-                if (flashTimer <= 0f)
-                {
-                    HideArea();
-                }
-            }
-
-            if (retracting)
-            {
-                AdvanceRetract(deltaTime);
-            }
-
             DrawPreviewIfReady();
-        }
-
-        /// <summary>
-        /// 收网：两个标记以 <see cref="retractSpeed"/> 向船移动，线框同步收拢。
-        /// 速度公式（需求指定）：`v = 调节指数 × 垃圾数量 × 基础力度`，默认 1.2 × n × 10。
-        /// 垃圾越多收回越慢（0.9^n），空网最快（10 m/s）。
-        /// </summary>
-        private void AdvanceRetract(float deltaTime)
-        {
-            if (markers.Count == 0 || boat == null)
-            {
-                EndRetract();
-                return;
-            }
-
-            Vector3 home = boat.position;
-            home.y = waterLevel + 0.05f;
-            float step = retractSpeed * deltaTime;
-            bool allHome = true;
-
-            for (int i = 0; i < markers.Count; i++)
-            {
-                GameObject marker = markers[i];
-
-                if (marker == null)
-                {
-                    continue;
-                }
-
-                marker.transform.position = Vector3.MoveTowards(marker.transform.position, home, step);
-
-                if (Vector3.Distance(marker.transform.position, home) > 0.5f)
-                {
-                    allHome = false;
-                }
-            }
-
-            if (markers.Count >= 2 && markers[0] != null && markers[1] != null)
-            {
-                DrawArea(markers[0].transform.position, markers[1].transform.position, flashColor);
-            }
-
-            if (allHome)
-            {
-                EndRetract();
-            }
-        }
-
-        private void EndRetract()
-        {
-            aiming = false;
-            retracting = false;
-            retractSpeed = 0f;
-            retractTrashCount = 0;
-            landedPoints.Clear();
-            ClearMarkers();
-            HideArea();
-            UpdateHud();
         }
 
         private void AdvanceProjectiles(float deltaTime)
@@ -537,14 +419,12 @@ namespace Yujian.Prototype
 
                 UpdateTrail(shot);
 
-                if (shot.Mode == NetMode.CircleBloom)
+                // 空中绽放：半径按飞行进度从 0 平滑长到满半径，落水那一刻正好最大
+                if (shot.Bloom != null)
                 {
-                    // 圆形网在空中绽放：半径按飞行进度从 0 平滑长到 EffectiveCircleRadius（落水时正好最大）
                     float progress = Mathf.Clamp01(shot.Elapsed / Mathf.Max(0.05f, shot.ExpectedFlightTime));
                     float radius = EffectiveCircleRadius * Mathf.SmoothStep(0f, 1f, progress);
-
-                    DrawCircle(new Vector3(shot.Position.x, waterLevel + 0.08f, shot.Position.z),
-                        radius, previewColor);
+                    DrawCircleOn(shot.Bloom, shot.Position, radius);
                 }
 
                 bool hitWater = shot.Position.y <= waterLevel;
@@ -559,18 +439,58 @@ namespace Yujian.Prototype
                 landing.y = waterLevel;
 
                 flying.RemoveAt(i);
+
+                // 绽放环转交给落水后的网继续用（不再另建一条），其它飞行残骸销毁
+                LineRenderer circle = shot.Bloom;
+                shot.Bloom = null;
                 DestroyShot(shot);
 
-                if (shot.Mode == NetMode.CircleBloom)
+                LandCircle(landing, circle);
+            }
+        }
+
+        /// <summary>
+        /// 每帧推进已落水的网：
+        ///   · 未结算：按 Interval 逐块回收（while 追帧，低帧率也不丢块）；
+        ///   · 已结算：圆环淡出 Linger 秒后移除。
+        /// </summary>
+        private void AdvanceNets(float deltaTime)
+        {
+            for (int i = activeNets.Count - 1; i >= 0; i--)
+            {
+                NetInstance net = activeNets[i];
+
+                if (!net.Settled)
                 {
-                    // 落水前的最后一帧：把绽放环补到满半径（落点处），否则结算前一帧还停在 1.56 米，
-                    // 下一帧直接换成满圆闪现，中间少了一截。
-                    DrawCircle(new Vector3(landing.x, waterLevel + 0.08f, landing.z), EffectiveCircleRadius, flashColor);
-                    LandCircle(landing);
+                    net.Timer -= deltaTime;
+
+                    while (net.Timer <= 0f && net.NextIndex < net.Targets.Count)
+                    {
+                        PrototypeBoatTrash piece = net.Targets[net.NextIndex];
+                        net.NextIndex++;
+                        net.Timer += net.Interval;
+
+                        // 可能已被船吸走 / 被别的系统收走：Collect() 幂等，返回 false 就不计数
+                        // 满载时 TryCollectPiece 返回 false（并 HUD 提示），垃圾留在海面
+                        if (CollectPiece(piece))
+                        {
+                            net.Collected++;
+                        }
+                    }
+
+                    if (net.NextIndex >= net.Targets.Count)
+                    {
+                        SettleNet(net);
+                    }
+
+                    continue;
                 }
-                else
+
+                net.Linger -= deltaTime;
+
+                if (net.Linger <= 0f)
                 {
-                    Land(landing);
+                    RemoveNet(i);
                 }
             }
         }
@@ -596,23 +516,54 @@ namespace Yujian.Prototype
 
         private void DestroyShot(InFlight shot)
         {
+            if (shot == null)
+            {
+                return;
+            }
+
             if (shot.Trail != null)
             {
-                if (shot.Trail.material != null)
-                {
-                    Destroy(shot.Trail.material);
-                }
+                DestroyObject(shot.Trail.gameObject);
+            }
 
-                Destroy(shot.Trail.gameObject);
+            if (shot.Bloom != null)
+            {
+                DestroyObject(shot.Bloom.gameObject);
             }
 
             if (shot.Body != null)
             {
-                Destroy(shot.Body);
+                DestroyObject(shot.Body);
             }
         }
 
-        /// <summary>按当前重力/水面模拟飞行时间，用来把圆形网的半径在整个飞行过程里 0→最大 平滑长开。</summary>
+        private static void DestroyCircle(LineRenderer circle)
+        {
+            if (circle != null)
+            {
+                DestroyObject(circle.gameObject);
+            }
+        }
+
+        /// <summary>运行时 Destroy、EditMode 下 DestroyImmediate（单元测试直接调 Tick 时不能报 Destroy 错）。</summary>
+        private static void DestroyObject(GameObject target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Object.Destroy(target);
+            }
+            else
+            {
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        /// <summary>按当前重力/水面模拟飞行时间，用来把绽放环半径在飞行过程里 0→最大 平滑长开。</summary>
         private float EstimateFlightTime(Vector3 position, Vector3 velocity)
         {
             const float step = 0.02f;
@@ -631,86 +582,176 @@ namespace Yujian.Prototype
             return Mathf.Max(0.05f, maxFlightSeconds);
         }
 
-        /// <summary>一个点落水：留标记、记账；两个都落地就结算。</summary>
-        private void Land(Vector3 point)
-        {
-            landedPoints.Add(point);
-            markers.Add(CreateMarker(point));
-
-            if (hud != null)
-            {
-                hud.SetNetStatus(landedPoints.Count < 2
-                    ? "渔网 第一个点已落水 —— 抛第二个"
-                    : "渔网 成型", true);
-            }
-
-            if (landedPoints.Count >= 2)
-            {
-                Cast();
-            }
-        }
-
-        private GameObject CreateMarker(Vector3 point)
-        {
-            GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            marker.name = "NetMarker";
-            marker.transform.SetParent(transform, false);
-            marker.transform.position = new Vector3(point.x, waterLevel + 0.05f, point.z);
-            marker.transform.localScale = new Vector3(markerRadius * 2f, 0.03f, markerRadius * 2f);
-
-            Collider markerCollider = marker.GetComponent<Collider>();
-
-            if (markerCollider != null)
-            {
-                Destroy(markerCollider);
-            }
-
-            MeshRenderer renderer = marker.GetComponent<MeshRenderer>();
-
-            if (renderer != null)
-            {
-                renderer.sharedMaterial = markerMaterial;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-
-            return marker;
-        }
-
         /// <summary>
-        /// 圆形网落水：判定边界就是这一刻 —— 以落水点为中心、circleRadius 为半径圈一次垃圾。
-        /// 不按飞行途中经过的位置算（途中垃圾可能漂移/被别的系统收走）。
+        /// 网落水：散开成圆 → 锁定圆内垃圾名单 → 进入逐块慢回收。
+        /// 半径、速度、每块间隔都在这一刻算定（之后船开走也不会把网拖慢）。
         /// </summary>
-        private void LandCircle(Vector3 point)
+        private void LandCircle(Vector3 point, LineRenderer circle)
         {
-            LastCollected = CollectTrashInsideCircle(point, EffectiveCircleRadius);
-            TotalCollected += LastCollected;
-            PrototypeGrowthFlow.NotifyNetCatch(LastCollected);
+            float radius = EffectiveCircleRadius;
+            List<PrototypeBoatTrash> locked = LockTrashInsideCircle(point, radius);
+            int total = locked.Count;
+
+            // 收网速度：12-05 拍板的 B 方案（线性）
+            //   v = 基础力度 × (1 + 调节指数 × N) × 成长倍率
+            float speed = retractBaseSpeed * (1f + retractIndex * total)
+                          * PrototypeGrowthModifiers.NetRetractSpeedScale;
+
+            float distance = boat != null
+                ? Vector2.Distance(PrototypeBoatGeometry.ToFlat(boat.position), PrototypeBoatGeometry.ToFlat(point))
+                : 0f;
+
+            // 每块回收间隔 = 落水点到船的水平距离 ÷ 收网速度。
+            // 「每收一块 = 网从落点收回船跑一趟的时间」。
+            // 下限 0.05 秒：贴在船边抛网时避免一帧内全部收完（看不见逐块过程）。
+            float interval = Mathf.Max(0.05f, distance / Mathf.Max(0.01f, speed));
+
+            if (circle == null)
+            {
+                circle = BuildCircleLine("NetCircle");
+            }
+
+            circle.sharedMaterial = areaMaterial;
+            DrawCircleOn(circle, point, radius);
+
+            NetInstance instance = new NetInstance
+            {
+                Center = new Vector3(point.x, waterLevel, point.z),
+                Radius = radius,
+                Circle = circle,
+                Interval = interval,
+                Timer = interval,
+                Speed = speed,
+            };
+
+            instance.Targets.AddRange(locked);
+            activeNets.Add(instance);
 
             if (debugLog)
             {
-                Debug.Log($"[Net] 圆形网结算（落水瞬间）：可回收垃圾 {LastCollected} 块，" +
-                          $"半径 {EffectiveCircleRadius:0.0} 米。", this);
+                Debug.Log($"[Net] 落水：锁定 {total} 块可回收垃圾，半径 {radius:0.0} 米，" +
+                          $"收网速度 {speed:0.0} m/s，每块间隔 {interval:0.00} 秒。", this);
             }
 
-            markers.Add(CreateMarker(point));
-            DrawCircle(new Vector3(point.x, waterLevel + 0.08f, point.z), EffectiveCircleRadius, flashColor);
-
-            flashTimer = flashSeconds;
-            retracting = true;
-            retractTrashCount = LastCollected;
-            retractSpeed = retractBaseSpeed * Mathf.Pow(retractIndex, retractTrashCount) * PrototypeGrowthModifiers.NetRetractSpeedScale;
-
-            if (hud != null)
+            if (total == 0)
             {
-                hud.FlashDamage(LastCollected > 0
-                    ? $"圆网回收 {LastCollected} 块垃圾"
-                    : "圆网空了 —— 网里没可回收垃圾");
+                // 空网：直接走结算（提示「网空了」+ 圆环闪一下后消失）
+                SettleNet(instance);
             }
 
             UpdateHud();
         }
 
-        /// <summary>圆形网里的可回收垃圾（俯视距离 ≤ 半径）。</summary>
+        /// <summary>一张网收完（或空网）：结算成长、提示、圆环切闪光色并开始淡出计时。</summary>
+        private void SettleNet(NetInstance net)
+        {
+            net.Settled = true;
+            net.Linger = flashSeconds;
+
+            LastCollected = net.Collected;
+            TotalCollected += net.Collected;
+            PrototypeGrowthFlow.NotifyNetCatch(net.Collected);
+
+            if (net.Circle != null)
+            {
+                net.Circle.sharedMaterial = areaFlashMaterial;
+            }
+
+            if (debugLog)
+            {
+                Debug.Log($"[Net] 收网完成：实际回收 {net.Collected} 块（锁定 {net.Targets.Count} 块）。", this);
+            }
+
+            if (hud != null)
+            {
+                hud.FlashDamage(net.Collected > 0
+                    ? $"渔网回收 {net.Collected} 块垃圾"
+                    : "渔网空了 —— 网里没可回收垃圾");
+            }
+
+            UpdateHud();
+        }
+
+        private void RemoveNet(int index)
+        {
+            NetInstance net = activeNets[index];
+            DestroyCircle(net.Circle);
+            activeNets.RemoveAt(index);
+            UpdateHud();
+        }
+
+        /// <summary>
+        /// 锁定圆内的可回收垃圾（落水瞬间扫一次）。
+        /// 已被别的网锁定的跳过：重叠区先到先得，避免两张网抢同一块造成重复计数。
+        /// </summary>
+        private List<PrototypeBoatTrash> LockTrashInsideCircle(Vector3 center, float radius)
+        {
+            List<PrototypeBoatTrash> locked = new List<PrototypeBoatTrash>();
+
+            if (radius <= 0f)
+            {
+                return locked;
+            }
+
+            Vector2 flatCenter = PrototypeBoatGeometry.ToFlat(center);
+
+            PrototypeBoatTrash[] pieces = Object.FindObjectsByType<PrototypeBoatTrash>(
+                FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                PrototypeBoatTrash piece = pieces[i];
+
+                if (piece == null || piece.IsCollected)
+                {
+                    continue;
+                }
+
+                if (!PrototypeBoatGeometry.IsInsideCircle(
+                        PrototypeBoatGeometry.ToFlat(piece.transform.position), flatCenter, radius))
+                {
+                    continue;
+                }
+
+                if (IsLockedByOtherNet(piece))
+                {
+                    continue;
+                }
+
+                locked.Add(piece);
+            }
+
+            return locked;
+        }
+
+        /// <summary>这块垃圾是否已被另一张没收完的网锁定。</summary>
+        private bool IsLockedByOtherNet(PrototypeBoatTrash piece)
+        {
+            for (int i = 0; i < activeNets.Count; i++)
+            {
+                NetInstance other = activeNets[i];
+
+                if (other.Settled)
+                {
+                    continue;
+                }
+
+                for (int j = other.NextIndex; j < other.Targets.Count; j++)
+                {
+                    if (other.Targets[j] == piece)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 立即收走圆内的可回收垃圾（**不走慢回收**）。
+        /// 保留给旧单元测试与外部工具；正常游玩流程走 <see cref="LandCircle"/> → <see cref="AdvanceNets"/>。
+        /// </summary>
         private int CollectTrashInsideCircle(Vector3 center, float radius)
         {
             if (radius <= 0f)
@@ -740,7 +781,7 @@ namespace Yujian.Prototype
                     continue;
                 }
 
-                if (piece.Collect())
+                if (CollectPiece(piece))
                 {
                     count++;
                 }
@@ -749,139 +790,35 @@ namespace Yujian.Prototype
             return count;
         }
 
-        private void Cast()
+        /// <summary>收走一块垃圾：有战利品组件时走载重判定（满载拒收 + 提示）。</summary>
+        private bool CollectPiece(PrototypeBoatTrash piece)
         {
-            Vector3 first = landedPoints[0];
-            Vector3 second = landedPoints[1];
-
-            DrawArea(first, second, flashColor);
-
-            LastCollected = CollectTrashInside(first, second);
-            TotalCollected += LastCollected;
-            PrototypeGrowthFlow.NotifyNetCatch(LastCollected);
-
-            if (debugLog)
+            if (piece == null || piece.IsCollected)
             {
-                Debug.Log($"[Net] 结算：可回收垃圾 {LastCollected} 块，" +
-                          $"三角面积 {TriangleArea(first, second):0.0} ㎡。" +
-                          "（渔网不伤聚合体，打碎只能靠钩爪）", this);
+                return false;
             }
 
-            flashTimer = flashSeconds;
-
-            // 无冷却：结算完直接进收网，收完立刻能再抛
-            retracting = true;
-            retractTrashCount = LastCollected;
-            // 2026-12-05 用户拍板的新公式（B 方案）：
-            //   v = 基础力度 × (1 + 调节指数 × 垃圾数)
-            //   N=0 → 10，N=5 → 55，N=10 → 100 m/s。
-            // 旧的指数形式 10 × 0.9^N 在 N=30 时只剩 0.42 m/s，网基本回不来。
-            // 规格公式：v = 调节指数 ^ 垃圾数量 × 基础力度
-            // 垃圾越多收回越慢（网越沉），和「回收量越大越吃力」一致
-            retractSpeed = retractBaseSpeed * Mathf.Pow(retractIndex, retractTrashCount) * PrototypeGrowthModifiers.NetRetractSpeedScale;
-
-            landedPoints.Clear();
-
-            if (hud != null)
-            {
-                hud.FlashDamage(BuildCastMessage());
-            }
-
-            UpdateHud();
+            return loot != null ? loot.TryCollectPiece(piece) : piece.Collect();
         }
 
-        private string BuildCastMessage()
-        {
-            return LastCollected > 0
-                ? $"渔网回收 {LastCollected} 块垃圾"
-                : "渔网空了 —— 网里没可回收垃圾";
-        }
-
-        /// <summary>网里的可回收垃圾：这才是渔网真正「收」的东西。</summary>
-        private int CollectTrashInside(Vector3 pointA, Vector3 pointB)
-        {
-            if (boat == null || TriangleArea(pointA, pointB) < minArea)
-            {
-                return 0;
-            }
-
-            Vector2 a = PrototypeBoatGeometry.ToFlat(boat.position);
-            Vector2 b = PrototypeBoatGeometry.ToFlat(pointA);
-            Vector2 c = PrototypeBoatGeometry.ToFlat(pointB);
-
-            PrototypeBoatTrash[] pieces = Object.FindObjectsByType<PrototypeBoatTrash>(
-                FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-
-            int count = 0;
-
-            for (int i = 0; i < pieces.Length; i++)
-            {
-                PrototypeBoatTrash piece = pieces[i];
-
-                if (piece == null || piece.IsCollected)
-                {
-                    continue;
-                }
-
-                if (!PrototypeBoatGeometry.IsInsideTriangle(PrototypeBoatGeometry.ToFlat(piece.transform.position), a, b, c))
-                {
-                    continue;
-                }
-
-                if (piece.Collect())
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
-
-        /// <summary>船与两个落点围出的俯视面积。几何细节在 <see cref="PrototypeBoatGeometry"/>。</summary>
-        private float TriangleArea(Vector3 pointA, Vector3 pointB)
-        {
-            return PrototypeBoatGeometry.TriangleArea(
-                PrototypeBoatGeometry.ToFlat(boat.position),
-                PrototypeBoatGeometry.ToFlat(pointA),
-                PrototypeBoatGeometry.ToFlat(pointB));
-        }
-
-        /// <summary>只有一个落点时，实时画出「现在再抛一下会围成多大一片」。</summary>
+        /// <summary>没有网也没有瞄准时，在落点画一圈「这一网会罩多大」的预览。</summary>
         private void DrawPreviewIfReady()
         {
-            // 瞄准中由 UpdateAimPreview 负责画轨迹 + 落点圆，这里不要再画一遍
-            if (retracting || aiming)
+            if (aiming || flying.Count > 0 || activeNets.Count > 0)
             {
                 return;
             }
 
-            if (mode == NetMode.CircleBloom)
+            if (PredictLanding(out Vector3 landing))
             {
-                // 圆网模式下用同样半径画一圈落点预览（飞行中不画，免得盖住绽放动画）
-                if (flying.Count == 0 && PredictLanding(out Vector3 circleLanding))
-                {
-                    DrawCircle(new Vector3(circleLanding.x, waterLevel + 0.08f, circleLanding.z),
-                        EffectiveCircleRadius, previewColor);
-                }
-
-                return;
-            }
-
-            if (landedPoints.Count != 1 || flying.Count > 0)
-            {
-                return;
-            }
-
-            if (PredictLanding(out Vector3 predicted))
-            {
-                DrawArea(landedPoints[0], predicted, previewColor);
+                DrawCircleOn(areaLine, new Vector3(landing.x, waterLevel, landing.z), EffectiveCircleRadius);
             }
         }
 
         /// <summary>
-        /// 右键按住时的预览（2026-12-18）：
+        /// 右键按住时的预览：
         ///   1. 抛物线轨迹（与真实抛射同一套参数）；
-        ///   2. 落点处的「撒网面积」圆（圆网模式下半径 = EffectiveCircleRadius）。
+        ///   2. 落点处的撒网范围圆（半径 = 当前生效半径）。
         /// 每帧按当前相机姿态重算，玩家转头/移动时预览跟着变。
         /// </summary>
         private void UpdateAimPreview()
@@ -935,10 +872,9 @@ namespace Yujian.Prototype
                 }
             }
 
-            // 落点处的撒网范围：圆网用当前生效半径（含成长加成）
             if (landed)
             {
-                DrawCircle(new Vector3(landing.x, waterLevel + 0.08f, landing.z), EffectiveCircleRadius, previewColor);
+                DrawCircleOn(areaLine, new Vector3(landing.x, waterLevel, landing.z), EffectiveCircleRadius);
             }
         }
 
@@ -950,11 +886,7 @@ namespace Yujian.Prototype
                 trajectoryLine.enabled = false;
             }
 
-            // 瞄准开始前水面可能还留着旧闪环 —— 收掉
-            if (areaLine != null && !retracting)
-            {
-                HideArea();
-            }
+            HideArea();
         }
 
         /// <summary>按当前姿态模拟一次抛射，用来画预览。参数与真实抛射完全一致。</summary>
@@ -995,53 +927,43 @@ namespace Yujian.Prototype
                 return;
             }
 
-            if (retracting)
-            {
-                hud.SetNetStatus($"收网中 {retractSpeed:0} m/s（垃圾 {retractTrashCount} 块）", false);
-                return;
-            }
-
             if (aiming)
             {
                 hud.SetNetStatus("渔网 瞄准中… 松开右键抛出", true);
                 return;
             }
 
-            if (mode == NetMode.CircleBloom)
+            if (flying.Count > 0)
             {
-                hud.SetNetStatus(flying.Count > 0
-                    ? "渔网·圆网 抛射中…"
-                    : "渔网·圆网 就绪（右键抛出）· I 切换", true);
+                hud.SetNetStatus(flying.Count > 1 ? $"渔网 抛射中 ×{flying.Count}…" : "渔网 抛射中…", false);
                 return;
             }
 
-            switch (landedPoints.Count)
+            int recycling = 0;
+            int remain = 0;
+
+            for (int i = 0; i < activeNets.Count; i++)
             {
-                case 0:
-                    hud.SetNetStatus("渔网·三角 就绪（右键抛点）· I 切换", true);
-                    break;
+                NetInstance net = activeNets[i];
 
-                case 1:
-                    hud.SetNetStatus("渔网·三角 第一个点已落水 —— 抛第二个", true);
-                    break;
-
-                default:
-                    hud.SetNetStatus("渔网·三角 成型", true);
-                    break;
-            }
-        }
-
-        private void ClearMarkers()
-        {
-            for (int i = 0; i < markers.Count; i++)
-            {
-                if (markers[i] != null)
+                if (net.Settled)
                 {
-                    Destroy(markers[i]);
+                    continue;
                 }
+
+                recycling++;
+                remain += net.Targets.Count - net.NextIndex;
             }
 
-            markers.Clear();
+            if (recycling > 0)
+            {
+                hud.SetNetStatus($"渔网 回收中 ×{recycling}（剩 {remain} 块）", false);
+                return;
+            }
+
+            hud.SetNetStatus(maxActiveNets > 1
+                ? $"渔网 就绪（右键抛出，最多 {maxActiveNets} 张）"
+                : "渔网 就绪（右键抛出）", true);
         }
 
         private void HideArea()
@@ -1053,68 +975,28 @@ namespace Yujian.Prototype
             }
         }
 
-        /// <summary>在水面上画一个圆环（圆形网的绽放/落点/预览共用）。40 段足够顺滑，不额外建对象。</summary>
-        private void DrawCircle(Vector3 center, float radius, Color color)
+        /// <summary>在水面上画一个圆环（预览 / 绽放 / 落水网共用）。40 段足够顺滑，不额外建对象。</summary>
+        private void DrawCircleOn(LineRenderer line, Vector3 center, float radius)
         {
-            if (areaLine == null)
+            if (line == null)
             {
                 return;
             }
 
-            areaLine.enabled = true;
-
-            if (areaMaterial != null && areaMaterial.HasProperty("_BaseColor"))
-            {
-                areaMaterial.SetColor("_BaseColor", color);
-            }
+            line.enabled = true;
 
             const int segments = 40;
-            Vector3 origin = new Vector3(center.x, waterLevel + 0.08f, center.z);
+            float y = waterLevel + 0.08f;
+            Vector3 origin = new Vector3(center.x, y, center.z);
 
-            areaLine.positionCount = segments + 1;
+            line.positionCount = segments + 1;
 
             for (int i = 0; i <= segments; i++)
             {
                 float angle = i / (float)segments * Mathf.PI * 2f;
                 Vector3 p = origin + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                areaLine.SetPosition(i, p);
+                line.SetPosition(i, p);
             }
-        }
-
-        /// <summary>画「船 → 落点1 → 落点2 → 船」这一圈。</summary>
-        private void DrawArea(Vector3 pointA, Vector3 pointB, Color color)
-        {
-            if (areaLine == null || boat == null)
-            {
-                return;
-            }
-
-            areaLine.enabled = true;
-
-            if (areaMaterial != null && areaMaterial.HasProperty("_BaseColor"))
-            {
-                areaMaterial.SetColor("_BaseColor", color);
-            }
-
-            Vector3 origin = boat.position;
-            origin.y = waterLevel + 0.08f;
-
-            Vector3 a = new Vector3(pointA.x, origin.y, pointA.z);
-            Vector3 b = new Vector3(pointB.x, origin.y, pointB.z);
-
-            if ((a - b).sqrMagnitude < 0.01f)
-            {
-                areaLine.positionCount = 2;
-                areaLine.SetPosition(0, origin);
-                areaLine.SetPosition(1, a);
-                return;
-            }
-
-            areaLine.positionCount = 4;
-            areaLine.SetPosition(0, origin);
-            areaLine.SetPosition(1, a);
-            areaLine.SetPosition(2, b);
-            areaLine.SetPosition(3, origin);
         }
 
         private void OnDestroy()
@@ -1125,11 +1007,22 @@ namespace Yujian.Prototype
             }
 
             flying.Clear();
-            ClearMarkers();
+
+            for (int i = 0; i < activeNets.Count; i++)
+            {
+                DestroyCircle(activeNets[i].Circle);
+            }
+
+            activeNets.Clear();
 
             if (areaMaterial != null)
             {
                 Destroy(areaMaterial);
+            }
+
+            if (areaFlashMaterial != null)
+            {
+                Destroy(areaFlashMaterial);
             }
 
             if (trajectoryMaterial != null)
@@ -1137,14 +1030,14 @@ namespace Yujian.Prototype
                 Destroy(trajectoryMaterial);
             }
 
-            if (markerMaterial != null)
-            {
-                Destroy(markerMaterial);
-            }
-
             if (projectileMaterial != null)
             {
                 Destroy(projectileMaterial);
+            }
+
+            if (trailMaterial != null)
+            {
+                Destroy(trailMaterial);
             }
         }
     }

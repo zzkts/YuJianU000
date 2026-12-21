@@ -137,6 +137,9 @@ namespace Yujian.Prototype
 
         /// <summary>当前战斗里的船体 Transform（出海成长系统判断是否靠近工作台用）。</summary>
         public Transform BoatTransform => boat;
+
+        /// <summary>场上聚合体列表（2026-12-19 模型② 自动武器选目标用；含场景里摆的与运行时生成的）。</summary>
+        public IReadOnlyList<PrototypeBoatEnemy> Enemies => enemies;
         private PrototypeBoatMotor motor;
         private PrototypeBoatGrapple grapple;
         private PrototypeBoatNet net;
@@ -549,7 +552,9 @@ namespace Yujian.Prototype
             // 战斗中途被销毁（切场景 / 退出 Play / 强制删物体）：不弹结算界面，
             // 只把成长流程状态收掉。正常 ExitBattle 已经调过 OnRunEnded 把模式和状态复位，
             // 这里条件为假，不会重复处理。
-            if (battleActive || PrototypeGrowthFlow.ActiveMode != PrototypeGrowthModifiers.Mode.Off)
+            if (battleActive
+                || PrototypeGrowthFlow.ActiveMode != PrototypeGrowthModifiers.Mode.Off
+                || PrototypeGrowthModel.ActiveModel != PrototypeGrowthModel.Model.Off)
             {
                 PrototypeGrowthFlow.HandleCombatDestroyed();
             }
@@ -885,6 +890,13 @@ namespace Yujian.Prototype
                 return;
             }
 
+            // 2026-12-21：强化选择面板（RunBuffPanel）或工作间面板打开时暂停战斗世界
+            // （船、钩爪、渔网、倒计时全部停更；面板自身和 HUD 照常）。敌人 Update 同样早退。
+            if (RunBuffPanel.IsOpen || BoatWorkbenchUI.IsOpen)
+            {
+                return;
+            }
+
             // 每帧强制关闭岛屿 UI：Suppress 是一次性的，
             // 某个 UI 的 Update 如果把 Canvas 又打开，界面就会漏到海战里。
             takeover.EnforceSuppressed();
@@ -943,11 +955,7 @@ namespace Yujian.Prototype
 
             if (net != null)
             {
-                // 2026-12-17：I 键切换渔网操作模式（三角网 / 圆形绽放网）
-                if (Keyboard.current != null && Keyboard.current.iKey.wasPressedThisFrame)
-                {
-                    net.ToggleMode();
-                }
+                // 2026-12-21：双点（三角）模式已删除，只保留单点圆网，原来 I 键的切换入口一并移除。
 
                 // 2026-12-18：按住右键显示轨迹 + 落点范围，**松开右键才抛网**。
                 // 按下 → PressNet()（只进瞄准）；抬起 → ReleaseNet()（真正抛）。

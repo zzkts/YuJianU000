@@ -1,0 +1,33 @@
+{
+  "kind": "bgm",
+  "name": "yujian_island_bgm_v2",
+  "sampleRate": 44100,
+  "seed": 20260927,
+  "style": "ambient",
+  "mood": "calm",
+  "tempo": 72,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "bars": 12,
+  "timeSignature": [
+    4,
+    4
+  ],
+  "loop": true,
+  "density": 0.4,
+  "reverb": 0.3,
+  "swing": null,
+  "saturation": 1.0,
+  "motif": [
+    "D4",
+    "E4",
+    "F#4",
+    "A4",
+    "F#4",
+    "E4"
+  ],
+  "properties": {
+    "version": "v2",
+    "arrangement": "chord_roll / bridged arp"
+  }
+}

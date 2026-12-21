@@ -8285,15 +8285,13 @@ MonoBehaviour:
   maxElevationDegrees: 60
   maxFlightSeconds: 4
   circleRadius: 5
-  minArea: 0.5
+  maxActiveNets: 1
   retractIndex: 0.9
   retractBaseSpeed: 10
   flashSeconds: 0.7
   debugLog: 1
   previewColor: {r: 0.45, g: 0.95, b: 1, a: 0.85}
   flashColor: {r: 1, g: 0.95, b: 0.6, a: 1}
-  markerColor: {r: 0.45, g: 0.95, b: 1, a: 1}
-  markerRadius: 0.9
   projectileScale: 0.45
 --- !u!114 &583751382
 MonoBehaviour:
@@ -9366,6 +9364,51 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 649156510}
   m_CullTransparentMesh: 1
+--- !u!1 &649630450
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 649630452}
+  - component: {fileID: 649630451}
+  m_Layer: 0
+  m_Name: PrototypeGrowthModel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &649630451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 649630450}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0147db476b8c1bf4fa219f53707abfd0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.Prototype.PrototypeGrowthModel
+  currentModel: 1
+--- !u!4 &649630452
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 649630450}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &650174510
 GameObject:
   m_ObjectHideFlags: 0
@@ -26148,6 +26191,7 @@ GameObject:
   - component: {fileID: 2037839267}
   - component: {fileID: 2037839268}
   - component: {fileID: 2037839269}
+  - component: {fileID: 2037839270}
   m_Layer: 0
   m_Name: SaveSystem
   m_TagString: Untagged
@@ -26209,6 +26253,7 @@ MonoBehaviour:
   - {fileID: 2037839267}
   - {fileID: 2037839268}
   - {fileID: 2037839269}
+  - {fileID: 2037839270}
   loadOnStart: 1
   saveOnQuit: 1
   saveOnFocusLost: 1
@@ -26365,6 +26410,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 04659062260399be071e745660647ac5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.BoatGrowthSaveParticipant
+--- !u!114 &2037839270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2037839255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d88f0d935b1a467a99bd1fc870ed3ac0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Yujian.Save.BoatCapacitySaveParticipant
 --- !u!1 &2045383791
 GameObject:
   m_ObjectHideFlags: 0
@@ -28142,3 +28199,4 @@ SceneRoots:
   - {fileID: 1071764533}
   - {fileID: 781408508}
   - {fileID: 406002453}
+  - {fileID: 649630452}

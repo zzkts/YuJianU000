@@ -212,11 +212,12 @@ namespace Yujian.Tests
             Assert.That(result, Is.True, error);
             Assert.That(fileVersion, Is.EqualTo(4));
             Assert.That(parsed.version, Is.EqualTo(SaveData.CurrentVersion));
-            Assert.That(SaveData.CurrentVersion, Is.EqualTo(5));
+            Assert.That(SaveData.CurrentVersion, Is.EqualTo(6));
             Assert.That(parsed.currency, Is.EqualTo(12));
             Assert.That(parsed.boatGrowth, Is.Not.Null);
             Assert.That(parsed.boatGrowth.entries, Is.Not.Null);
             Assert.That(parsed.boatGrowth.entries, Is.Empty);
+            Assert.That(parsed.boatCapacityLevel, Is.EqualTo(1), "旧存档没有船只等级 → 1 级");
         }
 
         [Test]

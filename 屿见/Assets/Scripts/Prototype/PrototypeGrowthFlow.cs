@@ -20,7 +20,8 @@ namespace Yujian.Prototype
     /// <summary>
     /// 出海成长两方案的流程编排（设计稿 Docs/屿见-出海成长两方案.md）。
     ///
-    /// 方案开关来自场景里的 PrototypeGrowthMode 组件（编辑器菜单 屿见/原型/出海成长/）：
+    /// 方案开关来自场景里的 PrototypeGrowthMode 组件（旧编辑器菜单「屿见/原型/出海成长/」已于 2026-12-21 删除，
+    /// A/B 固定为「局内清零」；双模型原型 PrototypeGrowthModel 非 Off 时本流程整体暂停）：
     ///   · 场景里没有 PrototypeGrowthMode → Off：一切关闭，所有加成倍率为 1，不影响原有玩法；
     ///   · 方案 A：局内三选一，本趟有效，结算确认后清空（不存盘）；
     ///   · 方案 B：强化永久保留，随存档（BoatGrowth + BoatGrowthSaveParticipant），
@@ -92,6 +93,20 @@ namespace Yujian.Prototype
             }
 
             PrototypeGrowthModifiers.Mode mode = ResolveSceneMode();
+
+            // 2026-12-19：局内成长双模型原型（PrototypeGrowthModel）启用时，旧的 A/B 方案整体暂停：
+            // 不进 A/B 流程（ActiveMode 恒为 Off）、不触发旧三选一、不弹旧面板、不加旧 buff。
+            // 两套流程互斥，绝不会同屏弹两个面板。
+            PrototypeGrowthModel.Model model = PrototypeGrowthModelFlow.ResolveSceneModel();
+
+            if (model != PrototypeGrowthModel.Model.Off)
+            {
+                BeginRun(PrototypeGrowthModifiers.Mode.Off);
+                PrototypeGrowthModelFlow.BeginRun(combat, model);
+                return;
+            }
+
+            PrototypeGrowthModelFlow.ResetRuntimeState();
             BeginRun(mode);
 
             if (mode == PrototypeGrowthModifiers.Mode.Off || combat == null)
@@ -157,6 +172,11 @@ namespace Yujian.Prototype
         /// </summary>
         public static void OnRunEnding(int collectedUnits)
         {
+            if (PrototypeGrowthModel.ActiveModel != PrototypeGrowthModel.Model.Off)
+            {
+                return;
+            }
+
             settledCollectedUnits = Mathf.Max(0, collectedUnits);
 
             if (PrototypeGrowthModifiers.ActiveMode == PrototypeGrowthModifiers.Mode.A)
@@ -168,6 +188,12 @@ namespace Yujian.Prototype
         /// <summary>回岛清场完成（由 PrototypeBoatCombat.ExitBattle 末尾调用）。</summary>
         public static void OnRunEnded()
         {
+            // 双模型原型：单局重开，本趟成长直接清空（没有结算面板）
+            if (PrototypeGrowthModel.ActiveModel != PrototypeGrowthModel.Model.Off)
+            {
+                PrototypeGrowthModelFlow.OnRunEnded();
+            }
+
             PrototypeGrowthModifiers.Mode mode = PrototypeGrowthModifiers.ActiveMode;
             PrototypeGrowthModifiers.SetMode(PrototypeGrowthModifiers.Mode.Off);
 
@@ -213,6 +239,8 @@ namespace Yujian.Prototype
         /// </summary>
         public static void HandleCombatDestroyed()
         {
+            PrototypeGrowthModelFlow.HandleCombatDestroyed();
+
             // 先切 Off：关闭面板时的光标还原逻辑看到方案已结束就不会再锁光标
             PrototypeGrowthModifiers.SetMode(PrototypeGrowthModifiers.Mode.Off);
 
@@ -247,6 +275,12 @@ namespace Yujian.Prototype
         /// <summary>击碎一只聚合体（由 PrototypeBoatCombat.SpawnLootForEnemy 调用）。</summary>
         public static void NotifyEnemySmashed(Vector3 position = default)
         {
+            if (PrototypeGrowthModel.ActiveModel != PrototypeGrowthModel.Model.Off)
+            {
+                // 2026-12-21：模型启用时强化只由「垃圾累积条（讨海等级）」触发，击碎聚合体不再直接弹三选一
+                return;
+            }
+
             switch (PrototypeGrowthModifiers.ActiveMode)
             {
                 case PrototypeGrowthModifiers.Mode.A:
@@ -269,6 +303,13 @@ namespace Yujian.Prototype
         /// <summary>一次撒网结算完成（由 PrototypeBoatNet 在 LastCollected 确定后调用）。</summary>
         public static void NotifyNetCatch(int count)
         {
+            if (PrototypeGrowthModel.ActiveModel != PrototypeGrowthModel.Model.Off)
+            {
+                // 2026-12-21：模型启用时强化只由「垃圾累积条（讨海等级）」触发，网住不再直接弹三选一
+                // （渔网收走的垃圾照样走 PrototypeBoatLoot.AddCollected → 计入垃圾累积条）
+                return;
+            }
+
             if (count < PrototypeGrowthCatalog.NetCatchTriggerMin)
             {
                 return;
@@ -508,6 +549,9 @@ namespace Yujian.Prototype
         {
             // 先切 Off：面板关闭回调里的鼠标锁还原因此不会误锁
             PrototypeGrowthModifiers.SetMode(PrototypeGrowthModifiers.Mode.Off);
+
+            // 2026-12-19：局内成长双模型原型的静态状态一并清掉（不销毁组件，只清字段）
+            PrototypeGrowthModelFlow.ClearStatics();
 
             // 先关工作台（只关自己显示的面板），再无条件 Close RunBuffPanel 清掉残留回调
             BoatWorkbenchUI.Close();

@@ -126,7 +126,7 @@ namespace Yujian.Tests
         [Test]
         public void SaveData_CurrentVersion_NormalizesRecycling()
         {
-            Assert.That(SaveData.CurrentVersion, Is.EqualTo(5));
+            Assert.That(SaveData.CurrentVersion, Is.EqualTo(6));
 
             SaveData data = new SaveData();
             data.Normalize();

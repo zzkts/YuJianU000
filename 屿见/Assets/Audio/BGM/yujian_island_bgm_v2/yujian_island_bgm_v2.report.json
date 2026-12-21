@@ -1,0 +1,155 @@
+{
+  "version": "v2",
+  "spec": {
+    "kind": "bgm",
+    "name": "yujian_island_bgm_v2",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": "ambient",
+    "mood": "calm",
+    "tempo": 72,
+    "key": "D",
+    "scale": "majorPentatonic",
+    "bars": 12,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": true,
+    "density": 0.4,
+    "reverb": 0.3,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": [
+      "D4",
+      "E4",
+      "F#4",
+      "A4",
+      "F#4",
+      "E4"
+    ],
+    "properties": {
+      "version": "v2",
+      "arrangement": "chord_roll / bridged arp"
+    }
+  },
+  "music": {
+    "style": "ambient",
+    "mood": "calm",
+    "key": "D",
+    "scale": "majorPentatonic",
+    "keyDescription": "D majorPentatonic（干净、无冲突）",
+    "tempo": 72,
+    "bars": 12,
+    "timeSignature": "4/4",
+    "durationSeconds": 40.0,
+    "progression": [
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A"
+    ],
+    "instruments": [
+      "triangle_bass",
+      "sine_soft",
+      "organ",
+      "harp_pluck",
+      "marimba_fm"
+    ],
+    "noteCount": 204,
+    "swing": 0.0,
+    "drumHits": 0,
+    "anticipationNotes": 11
+  },
+  "render": {
+    "samples": 1764000,
+    "sampleRate": 44100,
+    "loopStart": 0,
+    "loopEnd": 1764000,
+    "loop": true,
+    "appliedGain": 1.368813,
+    "notesRendered": 204,
+    "stats": {
+      "peak": 0.891251,
+      "peakDbfs": -1.0,
+      "rms": 0.28127,
+      "rmsDbfs": -11.018,
+      "crestFactorDb": 10.018,
+      "dcOffset": -6.2e-07,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "verdicts": [
+      "通过"
+    ],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\BGM\\yujian_island_bgm_v2\\yujian_island_bgm_v2.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 1764000,
+      "durationSeconds": 40.0,
+      "dataBytes": 7056000,
+      "fileBytes": 7056112,
+      "loop": {
+        "start": 0,
+        "end": 1764000
+      },
+      "hasSmplChunk": true,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.595642,
+      "peakDbfs": -4.5,
+      "rms": 0.188042,
+      "rmsDbfs": -14.515,
+      "crestFactorDb": 10.01,
+      "dcOffset": -2e-07,
+      "clippedSamples": 0,
+      "silentRatio": 0.0022,
+      "dominantFrequencyHz": 86.13,
+      "dominantMagnitude": 0.0721,
+      "spectralCentroidHz": 2272.3,
+      "loopRangeValid": true,
+      "loopSeamJump": 0.003906,
+      "loopSeamJumpDbfs": -48.16,
+      "loopSeamJumpRatio": 0.00656,
+      "adjacentDiffP999": 0.035191,
+      "loopSeamSpike": 0.111,
+      "expectedDurationSeconds": 40.0,
+      "durationDeltaSeconds": 0.0,
+      "verdict": [
+        "通过"
+      ],
+      "reason": []
+    }
+  },
+  "scoreCheck": {
+    "padFirstBarStarts": [
+      0.0,
+      0.22,
+      0.44
+    ],
+    "midFirstBarStarts": [
+      0.0,
+      0.22,
+      0.44
+    ]
+  },
+  "files": [
+    "yujian_island_bgm_v2.wav",
+    "yujian_island_bgm_v2.spec.json",
+    "yujian_island_bgm_v2.mid",
+    "yujian_island_bgm_v2.preview.png"
+  ]
+}

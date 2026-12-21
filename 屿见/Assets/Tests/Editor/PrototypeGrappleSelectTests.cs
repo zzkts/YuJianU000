@@ -58,6 +58,38 @@ namespace Yujian.Tests
         }
 
         [Test]
+        public void Purchase_SecondTypeWithFullSlots_AutoInstallsIntoSlotZero()
+        {
+            Assert.IsTrue(loadout.TryPurchase(GrappleType.Shock));
+            Assert.AreEqual(GrappleType.Shock, loadout.GetEquipped(0), "买第一只 → 自动装进空槽");
+
+            // 只有一个槽：再买第二种，新买的这只直接替换第 1 槽（没有换槽 UI，买到的必须上船）
+            Assert.IsTrue(loadout.TryPurchase(GrappleType.Strike));
+
+            Assert.AreEqual(GrappleType.Strike, loadout.GetEquipped(0), "买第二只 → 自动装成当前钩爪");
+            Assert.IsTrue(loadout.IsOwned(GrappleType.Shock), "被替换的仍然拥有");
+            Assert.IsFalse(loadout.IsEquipped(GrappleType.Shock));
+            Assert.IsTrue(loadout.IsEquipped(GrappleType.Strike));
+        }
+
+        [Test]
+        public void UnlockSlot_AutoInstallsOwnedButUnequippedType()
+        {
+            loadout.TryPurchase(GrappleType.Shock);
+            loadout.TryPurchase(GrappleType.Strike);
+
+            Assert.AreEqual(GrappleType.Strike, loadout.GetEquipped(0));
+            Assert.IsFalse(loadout.IsEquipped(GrappleType.Shock), "前提：震动型被挤出槽位");
+
+            Assert.IsTrue(loadout.TryUnlockNextSlot());
+
+            Assert.AreEqual(2, loadout.SlotCount);
+            Assert.IsTrue(loadout.IsEquipped(GrappleType.Shock), "解锁新槽应自动把震动型补装回来");
+            Assert.IsTrue(loadout.IsEquipped(GrappleType.Strike));
+            Assert.AreEqual(2, loadout.GetEquippedTypes().Count, "两只钩爪应同时发射");
+        }
+
+        [Test]
         public void Equip_UnownedType_IsRejected()
         {
             Assert.IsFalse(loadout.TryEquip(0, GrappleType.Split), "没买过的钩爪不该能装");
@@ -123,7 +155,8 @@ namespace Yujian.Tests
             Assert.IsNotEmpty(body, "窗口应该建出文本");
             StringAssert.Contains("工作间", body);
             StringAssert.Contains("震动型", body);
-            StringAssert.Contains("抽取", body, "未抽选时应提示抽取");
+            StringAssert.Contains("基础伤害", body, "逐项直购应列出通用强化");
+            StringAssert.Contains("金币", body, "每项应写明价格");
         }
 
         [Test]
@@ -227,162 +260,142 @@ namespace Yujian.Tests
             Assert.IsTrue(window.IsVisible, "点工作间应打开配置窗口");
         }
 
-        // ---------------- 强化选择（抽 3 选 1） ----------------
+        // ---------------- 工作间：逐项直购（2026-12-21，取消抽 3 选 1） ----------------
 
         [Test]
-        public void Roll_SpendsMoneyAndGivesDistinctOptions()
+        public void DirectPurchase_RowsExist_AndAreClickable()
         {
             PrototypeGrappleSelectWindow window = CreateWindow();
             window.Toggle();
 
-            int before = currency.CurrentMoney;
-
-            Assert.IsTrue(window.RollUpgrade(), "有钱时应能抽取");
-            Assert.Less(currency.CurrentMoney, before, "抽取应扣金币");
-            Assert.AreEqual(3, window.PendingOptions.Count, "一次给 3 个选项");
-
-            // 不重复
-            Assert.AreEqual(3, new HashSet<GrappleUpgradeOption>(window.PendingOptions).Count);
-        }
-
-        [Test]
-        public void Roll_WhenOptionsPending_IsRejected()
-        {
-            PrototypeGrappleSelectWindow window = CreateWindow();
-            window.Toggle();
-
-            Assert.IsTrue(window.RollUpgrade());
-            Assert.IsFalse(window.RollUpgrade(), "上一组没选完不该再抽，避免误费金币");
-        }
-
-        [Test]
-        public void Roll_CostGrows()
-        {
-            int first = loadout.GetRollCost();
-
-            Assert.IsTrue(loadout.TryRoll(new List<GrappleUpgradeOption>()));
-
-            Assert.Greater(loadout.GetRollCost(), first, "抽过之后价格应上涨");
-        }
-
-        [Test]
-        public void PickOption_AppliesThenClears()
-        {
-            PrototypeGrappleSelectWindow window = CreateWindow();
-            window.Toggle();
-            window.RollUpgrade();
-
-            int hooksBefore = loadout.SlotCount;
-            int typeLevelSum = loadout.GetLevel(GrappleType.Shock)
-                               + loadout.GetLevel(GrappleType.Strike)
-                               + loadout.GetLevel(GrappleType.Split);
-            int enhanceSum = loadout.GetEnhancementLevel(GrappleEnhancement.BaseDamage)
-                             + loadout.GetEnhancementLevel(GrappleEnhancement.ThrowPower)
-                             + loadout.GetEnhancementLevel(GrappleEnhancement.CritChance)
-                             + loadout.GetEnhancementLevel(GrappleEnhancement.LootGain);
-
-            Assert.IsTrue(window.PickOption(0), "选第一个应生效");
-
-            int typeLevelSumAfter = loadout.GetLevel(GrappleType.Shock)
-                                    + loadout.GetLevel(GrappleType.Strike)
-                                    + loadout.GetLevel(GrappleType.Split);
-            int enhanceSumAfter = loadout.GetEnhancementLevel(GrappleEnhancement.BaseDamage)
-                                  + loadout.GetEnhancementLevel(GrappleEnhancement.ThrowPower)
-                                  + loadout.GetEnhancementLevel(GrappleEnhancement.CritChance)
-                                  + loadout.GetEnhancementLevel(GrappleEnhancement.LootGain);
-
-            bool changed = loadout.SlotCount > hooksBefore
-                           || typeLevelSumAfter > typeLevelSum
-                           || enhanceSumAfter > enhanceSum;
-
-            Assert.IsTrue(changed, "选中后应该有一项数值真的变了");
-            Assert.AreEqual(0, window.PendingOptions.Count, "选完应清空选项");
-        }
-
-        [Test]
-        public void PickOption_InvalidIndex_Fails()
-        {
-            PrototypeGrappleSelectWindow window = CreateWindow();
-            window.Toggle();
-            window.RollUpgrade();
-
-            Assert.IsFalse(window.PickOption(5), "越界选项不该生效");
-            Assert.AreEqual(3, window.PendingOptions.Count, "失败的点击不该清空选项");
-        }
-
-        [Test]
-        public void Window_TextRects_AreRenderable()
-        {
-            PrototypeGrappleSelectWindow window = CreateWindow();
-            window.Toggle();
-
-            Text[] texts = window.GetComponentsInChildren<Text>(true);
-
-            Assert.GreaterOrEqual(texts.Length, 4, "应该建出 4 块文本");
-
-            for (int i = 0; i < texts.Length; i++)
+            string[] names =
             {
-                Rect rect = texts[i].rectTransform.rect;
+                "TypeShock", "TypeStrike", "TypeSplit", "SlotUnlock",
+                "EnhanceBaseDamage", "EnhanceThrowPower", "EnhanceCritChance", "EnhanceLootGain",
+                "BoatUpgrade",
+            };
 
-                Assert.Greater(rect.width, 50f, $"{texts[i].name} 宽度无效：{rect.width}");
-                Assert.Greater(rect.height, 10f, $"{texts[i].name} 高度无效：{rect.height}");
-            }
-        }
-
-        [Test]
-        public void Window_Roll_ShowsThreeOptionButtons_AndHidesRollButton()
-        {
-            PrototypeGrappleSelectWindow window = CreateWindow();
-            window.Toggle();
-
-            Transform options = window.transform.Find("GrappleSelectCanvas/Panel/Options");
-            Assert.IsNotNull(options, "右栏应有按钮容器 Options");
-
-            Button roll = options.Find("Roll").GetComponent<Button>();
-            Assert.IsNotNull(roll, "没选项时应显示「抽取」按钮");
-            Assert.IsTrue(roll.gameObject.activeSelf, "未抽选时抽取按钮应可见");
-            StringAssert.Contains("抽取", roll.GetComponentInChildren<Text>(true).text, "抽取按钮应写清操作");
-
-            Assert.IsTrue(window.RollUpgrade());
-
-            for (int i = 1; i <= 3; i++)
+            for (int i = 0; i < names.Length; i++)
             {
-                Transform row = options.Find("Option" + i);
-                Assert.IsNotNull(row, "抽完应出现第 " + i + " 个选项按钮");
-                Assert.IsTrue(row.gameObject.activeSelf, "第 " + i + " 个选项按钮应可见");
+                Transform row = window.transform.Find("GrappleSelectCanvas/Panel/" + names[i]);
+                Assert.IsNotNull(row, "缺少直购按钮：" + names[i]);
 
-                Text label = row.GetComponentInChildren<Text>(true);
-                Assert.IsNotNull(label);
-                Assert.IsNotEmpty(label.text, "第 " + i + " 个选项按钮应有描述文字");
+                Button button = row.GetComponent<Button>();
+                Assert.IsNotNull(button, names[i] + " 应是 Button");
+                Assert.IsTrue(button.interactable, names[i] + " 有钱时应可点");
 
                 Image image = row.GetComponent<Image>();
                 Assert.IsNotNull(image);
-                Assert.IsTrue(image.raycastTarget, "选项按钮的底图必须接收射线，否则鼠标点不到");
+                Assert.IsTrue(image.raycastTarget, names[i] + " 底图必须接收射线");
+
+                Text label = row.GetComponentInChildren<Text>(true);
+                Assert.IsNotNull(label);
+                Assert.IsNotEmpty(label.text, names[i] + " 应有文案");
+                StringAssert.Contains("金币", label.text, names[i] + " 应写明价格");
             }
 
-            Assert.IsFalse(roll.gameObject.activeSelf, "抽完不该还显示抽取按钮（避免重复扣钱）");
+            // 抽取 UI 应彻底消失
+            Assert.IsNull(window.transform.Find("GrappleSelectCanvas/Panel/Options"),
+                "直购面板不应再有抽取区 Options");
+            Assert.IsNull(window.transform.Find("GrappleSelectCanvas/Panel/Roll"),
+                "直购面板不应再有 Roll 按钮");
         }
 
         [Test]
-        public void Window_OptionButton_Click_AppliesUpgrade()
+        public void DirectPurchase_ClickTypeButton_UnlocksThenUpgrades()
         {
             PrototypeGrappleSelectWindow window = CreateWindow();
             window.Toggle();
-            Assert.IsTrue(window.RollUpgrade());
 
-            GrappleUpgradeOption first = window.PendingOptions[0];
+            Transform row = window.transform.Find("GrappleSelectCanvas/Panel/TypeShock");
+            Button button = row.GetComponent<Button>();
+            int before = currency.CurrentMoney;
+            int unlockCost = loadout.GetNextUpgradeCost(GrappleType.Shock);
 
-            Button optionButton = window.transform
-                .Find("GrappleSelectCanvas/Panel/Options/Option1")
-                .GetComponent<Button>();
+            button.onClick.Invoke();
 
-            Assert.AreEqual(0, optionButton.onClick.GetPersistentEventCount(),
-                "这里是运行时 AddListener，持久化调用应为 0");
+            Assert.AreEqual(1, loadout.GetLevel(GrappleType.Shock), "点一下应解锁到 Lv.1");
+            Assert.AreEqual(before - unlockCost, currency.CurrentMoney, "应扣解锁费用");
+            StringAssert.Contains("Lv.1 → Lv.2", row.GetComponentInChildren<Text>(true).text,
+                "买完文案应刷新到下一级");
 
-            optionButton.onClick.Invoke();
+            int level1Cost = loadout.GetNextUpgradeCost(GrappleType.Shock);
+            before = currency.CurrentMoney;
+            button.onClick.Invoke();
 
-            Assert.AreEqual(0, window.PendingOptions.Count, "点选项按钮后应清空选项（已生效）");
-            Assert.IsFalse(optionButton.gameObject.activeSelf, "选完后选项按钮应收起");
+            Assert.AreEqual(2, loadout.GetLevel(GrappleType.Shock));
+            Assert.AreEqual(before - level1Cost, currency.CurrentMoney);
+        }
+
+        [Test]
+        public void DirectPurchase_ClickEnhancementButton_UpgradesAndSpendsMoney()
+        {
+            PrototypeGrappleSelectWindow window = CreateWindow();
+            window.Toggle();
+
+            Transform row = window.transform.Find("GrappleSelectCanvas/Panel/EnhanceBaseDamage");
+            Button button = row.GetComponent<Button>();
+            int before = currency.CurrentMoney;
+            int cost = loadout.GetNextEnhancementCost(GrappleEnhancement.BaseDamage);
+
+            button.onClick.Invoke();
+
+            Assert.AreEqual(1, loadout.GetEnhancementLevel(GrappleEnhancement.BaseDamage));
+            Assert.AreEqual(before - cost, currency.CurrentMoney);
+            Assert.AreEqual(1.08f, loadout.GetDamageMultiplier(), 0.0001f);
+            StringAssert.Contains("Lv.1 → Lv.2", row.GetComponentInChildren<Text>(true).text);
+        }
+
+        [Test]
+        public void DirectPurchase_ClickSlotButton_UnlocksSlot()
+        {
+            PrototypeGrappleSelectWindow window = CreateWindow();
+            window.Toggle();
+
+            Transform row = window.transform.Find("GrappleSelectCanvas/Panel/SlotUnlock");
+            Button button = row.GetComponent<Button>();
+            int before = currency.CurrentMoney;
+            int cost = loadout.GetUnlockSlotCost();
+
+            Assert.AreEqual(1, loadout.SlotCount);
+
+            button.onClick.Invoke();
+
+            Assert.AreEqual(2, loadout.SlotCount, "点槽位行应多一个槽");
+            Assert.AreEqual(before - cost, currency.CurrentMoney);
+            StringAssert.Contains("2 → 3", row.GetComponentInChildren<Text>(true).text,
+                "文案应刷新到下一个槽位");
+        }
+
+        [Test]
+        public void DirectPurchase_WithoutMoney_ShowsDisabledWithReason()
+        {
+            GameObject poorRoot = new GameObject("PoorWorkbenchRoot");
+
+            try
+            {
+                PlayerCurrency poorCurrency = poorRoot.AddComponent<PlayerCurrency>();
+                PrototypeGrappleLoadout poorLoadout = poorRoot.AddComponent<PrototypeGrappleLoadout>();
+                poorLoadout.Initialize(poorCurrency, null);
+
+                PrototypeGrappleSelectWindow window = poorRoot.AddComponent<PrototypeGrappleSelectWindow>();
+                window.Initialize(poorLoadout, null);
+                TestReflect.Set(window, "currency", poorCurrency);
+                window.Toggle();
+
+                Transform row = window.transform.Find("GrappleSelectCanvas/Panel/TypeShock");
+                Button button = row.GetComponent<Button>();
+
+                Assert.IsFalse(button.interactable, "没钱应置灰");
+                StringAssert.Contains("金币不足", row.GetComponentInChildren<Text>(true).text);
+
+                Assert.IsFalse(window.BuyType(GrappleType.Shock), "直接调也不能买成");
+                Assert.AreEqual(0, poorLoadout.GetLevel(GrappleType.Shock));
+            }
+            finally
+            {
+                Object.DestroyImmediate(poorRoot);
+            }
         }
 
         private static string TextOf(GameObject owner, string name)

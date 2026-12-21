@@ -145,6 +145,15 @@ namespace Yujian.Prototype
             public PrototypeBoatEnemy Target;
             public Vector3 Anchor;
             public bool Retracting;
+
+            /// <summary>2026-12-19 模型②：自动武器投出的钩爪（不占主钩爪状态机，不受手动收绳牵连）。</summary>
+            public bool IsAutoWeapon;
+
+            /// <summary>模型② 的武器类型（只有 IsAutoWeapon 为 true 时有意义）。</summary>
+            public GrappleType Weapon;
+
+            /// <summary>震动型自动钩爪的 tick 计时。</summary>
+            public float ShockTimer;
         }
 
         private readonly List<ExtraHook> extras = new List<ExtraHook>();
@@ -249,6 +258,12 @@ namespace Yujian.Prototype
 
         /// <summary>是否处于槽满重击的子弹时间。</summary>
         public bool IsInBulletTime => state == State.BulletTime;
+
+        /// <summary>主钩爪是否空闲（没有咬住 / 没有飞行 / 没有收绳）。模型② 自动回收只在空闲时补，避免干扰手动。</summary>
+        public bool IsIdle => state == State.Idle;
+
+        /// <summary>当前场上还有几只附加钩爪（模型② 自动武器 / 手动多钩都算，供测试与调试用）。</summary>
+        public int ExtraHookCount => extras.Count;
 
         /// <summary>子弹时间里船的移动速度倍率。</summary>
         public float BulletTimeMoveScale => bulletTimeMoveScale;
@@ -459,8 +474,9 @@ namespace Yujian.Prototype
 
                     for (int i = 0; i < types.Count; i++)
                     {
+                        // 2026-12-19 模型① 分裂流「钩头 +1/层」也算进发射总数
                         total += types[i] == GrappleType.Split
-                            ? Mathf.Max(1, loadout.GetSplitHeadCount())
+                            ? Mathf.Max(1, loadout.GetSplitHeadCount() + PrototypeGrowthModelFlow.SplitHeadsBonus)
                             : 1;
                     }
                 }
@@ -537,6 +553,91 @@ namespace Yujian.Prototype
                 Rope = extraRope,
                 Velocity = velocity,
             };
+        }
+
+        /// <summary>
+        /// 模型② 自动武器出手：朝指定目标抛一把「该类型武器」的钩爪（走附加钩爪通道，不占主钩爪状态机）。
+        /// 命中 / 伤害沿用 AttachExtra 的结算，不复制；冷却与射程由 PrototypeGrowthModelFlow 管。
+        /// 返回是否真的抛出去了（目标无效 / 弹道打不到返回 false）。
+        /// </summary>
+        public bool TryAutoWeapon(GrappleType type, PrototypeBoatEnemy targetOverride)
+        {
+            if (viewCamera == null || targetOverride == null || !targetOverride.IsAlive)
+            {
+                return false;
+            }
+
+            Vector3 origin = PrototypeBoatBallistics.LaunchPoint(viewCamera);
+            Vector3 aimPoint = targetOverride.transform.position;
+
+            if (!TrySolveAimVelocity(origin, aimPoint, EffectiveHookSpeed(), gravity, out Vector3 velocity))
+            {
+                return false;
+            }
+
+            int heads = 1;
+
+            if (type == GrappleType.Split)
+            {
+                int level = PrototypeGrowthModelFlow.GetVampireWeaponLevel(GrappleType.Split);
+                heads = Mathf.Max(1, 2 + Mathf.FloorToInt(level / 3f));
+            }
+
+            for (int i = 0; i < heads; i++)
+            {
+                Vector3 launch = velocity;
+
+                if (i > 0)
+                {
+                    // 分裂型的其余钩头：绕 Y 轴散开一点（和手动多钩同一个「散射」语义）
+                    launch = Quaternion.Euler(
+                        UnityEngine.Random.Range(-2f, 2f),
+                        UnityEngine.Random.Range(-4f, 4f),
+                        0f) * velocity;
+                }
+
+                ExtraHook hook = CreateExtra(launch);
+                hook.IsAutoWeapon = true;
+                hook.Weapon = type;
+                extras.Add(hook);
+            }
+
+            return true;
+        }
+
+        /// <summary>抛射物瞄准解算：已知出手点、目标点、初速与重力，求低弧线的初速度。</summary>
+        private static bool TrySolveAimVelocity(Vector3 origin, Vector3 aim, float speed, float gravityValue,
+            out Vector3 velocity)
+        {
+            velocity = Vector3.zero;
+            Vector3 delta = aim - origin;
+            float horizontal = new Vector2(delta.x, delta.z).magnitude;
+            float v2 = speed * speed;
+            float g = Mathf.Max(0.01f, gravityValue);
+
+            if (horizontal < 0.05f)
+            {
+                if (delta.sqrMagnitude < 0.0001f)
+                {
+                    return false;
+                }
+
+                velocity = delta.normalized * speed;
+                return true;
+            }
+
+            float discriminant = v2 * v2 - g * (g * horizontal * horizontal + 2f * delta.y * v2);
+
+            if (discriminant < 0f)
+            {
+                return false;
+            }
+
+            float tan = (v2 - Mathf.Sqrt(discriminant)) / (g * horizontal);
+            float angle = Mathf.Atan(tan);
+            Vector3 flat = new Vector3(delta.x, 0f, delta.z) / horizontal;
+            velocity = (flat * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle)) * speed;
+            return true;
         }
 
         private void EnsureHookHead()
@@ -996,7 +1097,9 @@ namespace Yujian.Prototype
                 pendingDegrees -= steps * gaugeDegreesPerStep;
 
                 // 攻击型：每 10 级额外增加每次结算的槽获取量
-                int bonus = loadout != null ? loadout.GetStrikeGaugeBonusSteps() : 0;
+                // 2026-12-19：模型①「攻击流 · 每次回收涨槽 +1 步」也加在这里
+                int bonus = (loadout != null ? loadout.GetStrikeGaugeBonusSteps() : 0)
+                            + PrototypeGrowthModelFlow.StrikeGaugeStepsBonus;
 
                 if (target != null)
                 {
@@ -1116,7 +1219,14 @@ namespace Yujian.Prototype
             float multiplier = loadout != null ? loadout.GetStrikeDamageMultiplier() : 1f;
             float loadoutBonus = multiplier - 1f;
             float growthBonus = PrototypeGrowthModifiers.RevolutionDamageScale - 1f;
-            int damage = Mathf.RoundToInt(damagePerRevolution * (1f + loadoutBonus + growthBonus));
+
+            // 2026-12-19 模型①：攻击流「每圈伤害 +20%/层」（加法进括号，和上面两条线并排）
+            float modelBonus = PrototypeGrowthModelFlow.StrikeRevolutionBonus;
+
+            // 2026-12-21 攻击流基础效果：所有伤害 +50%（每圈伤害同样乘 1.5）
+            float damage = damagePerRevolution * (1f + loadoutBonus + growthBonus + modelBonus)
+                           * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus);
+            int finalDamage = Mathf.RoundToInt(damage);
 
             // 所有咬住的目标各吃一次（主目标 + 附加钩爪的目标，已去重）
             List<PrototypeBoatEnemy> engaged = CollectEngagedTargets();
@@ -1128,7 +1238,7 @@ namespace Yujian.Prototype
                     continue;
                 }
 
-                engaged[i].TakeDamage(damage);
+                engaged[i].TakeDamage(finalDamage);
             }
 
             if (engaged.Count > 0)
@@ -1139,7 +1249,7 @@ namespace Yujian.Prototype
             if (hud != null && engaged.Count > 0)
             {
                 // 2026-12-12：伤害数字锚在钩爪咬住的位置，不再走屏幕中央
-                string text = engaged.Count > 1 ? $"{damage:0} ×{engaged.Count}" : $"{damage:0}";
+                string text = engaged.Count > 1 ? $"{finalDamage:0} ×{engaged.Count}" : $"{finalDamage:0}";
                 hud.ShowFloatingDamage(FloatingAnchor(), text);
             }
         }
@@ -1332,7 +1442,9 @@ namespace Yujian.Prototype
 
             // 耐力在敌人身上：拉锯期间由敌人自己掉，掉光即脱钩
             // 出海成长「钩住时间 +20%」= 衰减速度按 StaminaDecayScale 放慢，钩得更久
-            target.DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale);
+            // 2026-12-19 模型① 震动流「缠紧」= 再乘 GripDecayScale（×0.85/层）
+            target.DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale
+                                * PrototypeGrowthModelFlow.GripDecayScale);
 
             if (target.Stamina01 <= 0f)
             {
@@ -1347,17 +1459,30 @@ namespace Yujian.Prototype
             // 一次性补足欠下的几次，避免「帧率越低伤害越少」。
             if (loadout != null)
             {
-                float tickDamage = loadout.GetShockTickDamage();
+                // 2026-12-19 模型① 震动流：震伤 +25%/层（加法）；震频 tick 间隔 ×0.85/层（乘法）
+                // 2026-12-21：选震动流基础 +25% tick（含在 ShockTickDamageScale 里）；
+                // 若锁的是攻击流而另槽带着震动型，同样吃「所有伤害 +50%」
+                float tickDamage = loadout.GetShockTickDamage() * PrototypeGrowthModelFlow.ShockTickDamageScale
+                                   * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus);
 
                 if (tickDamage > 0f)
                 {
-                    float interval = Mathf.Max(0.05f, loadout.GetShockTickInterval());
+                    float interval = Mathf.Max(0.05f,
+                        loadout.GetShockTickInterval() * PrototypeGrowthModelFlow.ShockTickIntervalScale);
                     shockTimer += deltaTime;
 
                     while (shockTimer >= interval && target.IsAlive)
                     {
                         shockTimer -= interval;
+
+                        // 2026-12-21：震动型的持续伤害也弹伤害数字（与普通钩爪命中同款 UI，锚在咬住点）
+                        Vector3 anchor = FloatingAnchor();
                         target.TakeDamage(tickDamage);
+
+                        if (hud != null)
+                        {
+                            hud.ShowFloatingDamage(anchor, $"{tickDamage:0}");
+                        }
                     }
                 }
             }
@@ -1481,7 +1606,51 @@ namespace Yujian.Prototype
         /// <summary>强化后的钩爪伤害（不含暴击）。</summary>
         private float EffectiveHookDamage()
         {
-            return PrototypeGrappleDamage.BaseDamage(hookDamage, loadout);
+            float damage = PrototypeGrappleDamage.BaseDamage(hookDamage, loadout);
+
+            // 2026-12-21 模型① 攻击流：选中流派即生效的「所有伤害 +50%」
+            // （钩住命中 / 附加钩爪命中走这里；重击也拿这个当基础伤害。未锁攻击流时为 0）
+            return damage * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus);
+        }
+
+        /// <summary>
+        /// 2026-12-19 模型① 分裂流：重击按「最大生命百分比」结算时，把三层专属强化算进去 ——
+        /// 钩头 +1/层、单头 5%+2%/层、分叉衰减 0.75+0.07/层（未装分裂型 / 没锁分裂流 → 返回原值）。
+        /// </summary>
+        private float EffectiveSplitSmashPercent()
+        {
+            if (loadout == null)
+            {
+                return 0f;
+            }
+
+            float basePercent = loadout.GetSplitTotalPercent();
+
+            if (basePercent <= 0f)
+            {
+                return 0f;
+            }
+
+            int headsBonus = PrototypeGrowthModelFlow.SplitHeadsBonus;
+            float perHeadBonus = PrototypeGrowthModelFlow.SplitPerHeadBonus;
+            float decayBonus = PrototypeGrowthModelFlow.SplitDecayBonus;
+
+            if (headsBonus == 0 && perHeadBonus <= 0f && decayBonus <= 0f)
+            {
+                return basePercent;
+            }
+
+            int heads = Mathf.Max(1, loadout.GetSplitHeadCount() + headsBonus);
+            float single = loadout.GetSplitBasePercent() + perHeadBonus;
+            float decay = 0.75f + decayBonus;
+            float total = 0f;
+
+            for (int i = 0; i < heads; i++)
+            {
+                total += single * Mathf.Pow(decay, i);
+            }
+
+            return total;
         }
 
         /// <summary>钩爪命中伤害：按暴击率掷一次。暴击率来自工作间强化。</summary>
@@ -1517,7 +1686,8 @@ namespace Yujian.Prototype
             {
                 if (decaying[i] != target)
                 {
-                    decaying[i].DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale);
+                    decaying[i].DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale
+                                             * PrototypeGrowthModelFlow.GripDecayScale);
                 }
             }
 
@@ -1540,6 +1710,33 @@ namespace Yujian.Prototype
 
                 if (hook.Target != null)
                 {
+                    // 2026-12-19 模型②：震动型自动钩爪咬住期间按间隔 tick 掉血（纯输出，不动耐力）
+                    if (hook.IsAutoWeapon && hook.Weapon == GrappleType.Shock && hook.Target.IsAlive)
+                    {
+                        hook.ShockTimer += deltaTime;
+                        float shockInterval = PrototypeGrowthModelCatalog.VampireShockTickInterval;
+                        int shockGuard = 0;
+
+                        while (hook.ShockTimer >= shockInterval && hook.Target != null && hook.Target.IsAlive && shockGuard++ < 8)
+                        {
+                            hook.ShockTimer -= shockInterval;
+
+                            // 2026-12-21：模型② 自动震动型 tick 同样弹伤害数字（锚在该钩爪的咬住点）
+                            float shockTick = PrototypeGrowthModelCatalog.VampireShockTickBase
+                                              * PrototypeGrowthModelFlow.GetVampireWeaponDamageMultiplier(GrappleType.Shock);
+                            Vector3 shockAnchor = hook.Anchor != Vector3.zero
+                                ? hook.Anchor
+                                : hook.Target.transform.position + Vector3.up;
+
+                            hook.Target.TakeDamage(shockTick);
+
+                            if (hud != null)
+                            {
+                                hud.ShowFloatingDamage(shockAnchor, $"{shockTick:0}");
+                            }
+                        }
+                    }
+
                     UpdateExtraRope(hook, hook.Anchor);
                     continue;
                 }
@@ -1590,7 +1787,16 @@ namespace Yujian.Prototype
                 enemy.BeginStamina();
             }
 
-            enemy.TakeDamage(RollHookDamage());
+            float damage = RollHookDamage();
+
+            // 2026-12-19 模型②：自动武器的命中伤害 = 钩爪基础伤害 × 武器等级倍率 × 该类型系数
+            if (hook != null && hook.IsAutoWeapon)
+            {
+                damage *= PrototypeGrowthModelFlow.GetVampireWeaponDamageMultiplier(hook.Weapon)
+                          * PrototypeGrowthModelCatalog.VampireWeaponImpactFactor(hook.Weapon);
+            }
+
+            enemy.TakeDamage(damage);
             PlayHookHit();
             UpdateExtraRope(hook, point);
         }
@@ -1621,7 +1827,8 @@ namespace Yujian.Prototype
         {
             for (int i = 0; i < extras.Count; i++)
             {
-                if (extras[i] != null)
+                // 2026-12-19：模型② 的自动武器独立于主钩爪，不随主钩爪收绳被牵连
+                if (extras[i] != null && !extras[i].IsAutoWeapon)
                 {
                     RetractExtra(extras[i]);
                 }
@@ -1681,7 +1888,7 @@ namespace Yujian.Prototype
         }
 
         /// <summary>还有没有附加钩爪咬着活着的目标。</summary>
-        private bool HasEngagedExtras()
+        public bool HasEngagedExtras()
         {
             for (int i = 0; i < extras.Count; i++)
             {
@@ -1758,7 +1965,8 @@ namespace Yujian.Prototype
             {
                 ExtraHook hook = extras[i];
 
-                if (hook == null || hook.Target == null || !hook.Target.IsAlive)
+                // 自动武器的钩爪不参与「提升为主钩爪」（它们不走主钩爪状态机）
+                if (hook == null || hook.IsAutoWeapon || hook.Target == null || !hook.Target.IsAlive)
                 {
                     continue;
                 }
@@ -1800,7 +2008,11 @@ namespace Yujian.Prototype
             }
 
             float damage = PrototypeGrappleDamage.SmashDamage(
-                EffectiveHookDamage(), critMultiplier, loadout, enemy.MaxHealth);
+                EffectiveHookDamage(),
+                critMultiplier + PrototypeGrowthModelFlow.StrikeCritBonus,
+                loadout,
+                enemy.MaxHealth,
+                EffectiveSplitSmashPercent());
 
             enemy.TakeDamage(damage);
             PlayGaugeFull();
@@ -1826,8 +2038,13 @@ namespace Yujian.Prototype
 
             // 默认：钩爪常规伤害的暴击倍数 —— 这样它永远跟着钩爪伤害走，
             // 调高钩爪，暴击一起变强，不用两头对表。
+            // 2026-12-19：模型① 攻击流「重击倍率 +0.5/层」直接加在 critMultiplier 上。
             float damage = PrototypeGrappleDamage.SmashDamage(
-                EffectiveHookDamage(), critMultiplier, loadout, target != null ? target.MaxHealth : 0f);
+                EffectiveHookDamage(),
+                critMultiplier + PrototypeGrowthModelFlow.StrikeCritBonus,
+                loadout,
+                target != null ? target.MaxHealth : 0f,
+                EffectiveSplitSmashPercent());
 
             // 先算「会不会打死」再扣血：扣完血就查不到了
             bool lethal = target != null && damage >= target.CurrentHealth;
