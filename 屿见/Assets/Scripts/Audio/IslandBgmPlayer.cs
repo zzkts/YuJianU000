@@ -6,6 +6,8 @@ namespace Yujian.Audio
 {
     /// <summary>
     /// 岛屿氛围 BGM 播放器（2026-12-21）：闽南五声 + 海岛意象的 40 秒无缝循环曲。
+    /// 素材 v4（质感版）：在 v3 基础上加合唱厚度、垫底声部力度呼吸、立体声场宽，
+    /// 重心 2556Hz / RMS -16.1dBFS / 峰值 -4.0dBFS / 接缝 0.126，体检全通过。v3 保留作备份。
     ///
     /// **零配置**：进 Play 模式自建常驻对象（层级里叫「IslandBgm (Auto)」），
     /// 从 Resources/Audio/BGM/ 自动加载素材，不需要拖引用、不需要改 AudioCatalog、不需要改场景。
@@ -23,13 +25,13 @@ namespace Yujian.Audio
     ///   淡出只压音量、**不 Stop**，所以回到非战斗区时循环位置是连续的，不会跳回开头。
     ///
     /// 音量：AudioManager 的主音量 × 音乐音量；没有 AudioManager 时按 1×1（照常响）。
-    /// 素材本身已按 -4.5 dBFS 峰值母带处理，给游戏音效留了 headroom，不要再在 Inspector 里放大。
+    /// 素材本身已按 -4.0 dBFS 峰值母带处理，给游戏音效留了 headroom，不要再在 Inspector 里放大。
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("屿见/音频/岛屿氛围BGM播放器")]
     public class IslandBgmPlayer : MonoBehaviour
     {
-        private const string ResourcePath = "Audio/BGM/yujian_island_bgm_v3";
+        private const string ResourcePath = "Audio/BGM/yujian_island_bgm_v4";
         private const string AutoObjectName = "IslandBgm (Auto)";
 
         [Header("播放")]

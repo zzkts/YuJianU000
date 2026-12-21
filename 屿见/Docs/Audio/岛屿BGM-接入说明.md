@@ -2,13 +2,18 @@
 
 ## 接了什么
 
-把 `yujian_island_bgm_v3.wav`（闽南五声 + 海岛意象、40 秒无缝循环、8 声部质感版）接进游戏，作为**岛屿建设/探索氛围曲**。
+把 `yujian_island_bgm_v4.wav`（闽南五声 + 海岛意象、40 秒无缝循环、8 声部质感版）接进游戏，作为**岛屿建设/探索氛围曲**。
 
 版本沿革：
 - v2：5 声部、chord_roll 错开和弦、无鼓、重心 2272Hz、RMS −14.5dBFS；
-- **v3（当前）**：8 声部（加 sub 低音、pad2 高八度空气层、harp counter 呼应），
-  pad/mid 补七和弦色彩，混响 0.34、密度 0.42；重心 2488Hz、RMS −15.7dBFS、波峰因数 11.66。
-- v2 保留在 `Assets/Audio/BGM/yujian_island_bgm_v2/` 与 `Resources/Audio/BGM/yujian_island_bgm_v2.wav`，可随时回滚。
+- v3：8 声部（加 sub 低音、pad2 高八度空气层、harp counter 呼应），
+  pad/mid 补七和弦色彩，混响 0.34、密度 0.42；重心 2488Hz、RMS −15.7dBFS、波峰因数 11.66；
+- **v4（当前，质感版）**：在 v3 基础上加三处真实质感增强——
+  ① pad/pad2 换成双振荡器轻微失谐的 `sine_warm`（±4 音分，弦乐群/合唱的缓慢拍频厚度）；
+  ② 只对长音/垫底声部做 ±5.5% 力度呼吸（短音高频瞬态完全保留）；
+  ③ 渲染后 mid/side 立体声场宽 W=1.18（左右声道相关系数 0.9943 → 0.9830，声场确实拉开）。
+  指标：重心 2556Hz、RMS −16.1dBFS、峰值 −4.0dBFS、波峰因数 12.11、接缝 0.126，体检全通过。
+- v2/v3 保留在 `Assets/Audio/BGM/yujian_island_bgm_v2|v3/` 与 `Resources/Audio/BGM/` 同名 wav，可随时回滚。
 
 ## 为什么不用 AudioManager.PlayMusic
 
@@ -40,10 +45,12 @@
 | 文件 | 作用 |
 |---|---|
 | `Assets/Scripts/Audio/IslandBgmPlayer.cs` | 自举播放器（零配置，进 Play 自建「IslandBgm (Auto)」） |
-| `Assets/Resources/Audio/BGM/yujian_island_bgm_v3.wav` | 运行时加载的素材（当前版本） |
-| `Assets/Audio/BGM/yujian_island_bgm_v3/` | 生成源目录（WAV/MIDI/preview/spec/report） |
-| `Docs/Audio/gen_bgm_v3.py` | 可复现生成脚本（v3） |
-| `Assets/Audio/BGM/yujian_island_bgm_v2/` + `Docs/Audio/gen_bgm_v2.py` | 上一版，留作回滚 |
+| `Assets/Resources/Audio/BGM/yujian_island_bgm_v4.wav` | 运行时加载的素材（当前版本） |
+| `Assets/Audio/BGM/yujian_island_bgm_v4/` | 生成源目录（WAV/MIDI/preview/spec/report） |
+| `Docs/Audio/gen_bgm_v4.py` | 可复现生成脚本（v4，质感版） |
+| `Docs/Audio/diag_v4.py` | 质感增强的逐项诊断脚本（定位重心变化来源） |
+| `Assets/Audio/BGM/yujian_island_bgm_v3/` + `Docs/Audio/gen_bgm_v3.py` | v3，留作回滚 |
+| `Assets/Audio/BGM/yujian_island_bgm_v2/` + `Docs/Audio/gen_bgm_v2.py` | v2，留作回滚 |
 
 ## 导入设置
 
@@ -55,7 +62,7 @@
 
 1. 删 `Assets/Scripts/Audio/IslandBgmPlayer.cs`（及其 `.meta`）；
 2. 删 `Assets/Resources/Audio/BGM/` 目录（整个删，包括 `.meta`）；
-3. 生成源目录 `Assets/Audio/BGM/yujian_island_bgm_v3/` 可留可删——留着只是源素材，不会被运行时加载。
+3. 生成源目录 `Assets/Audio/BGM/yujian_island_bgm_v4/` 可留可删——留着只是源素材，不会被运行时加载。
 
 还原后游戏回到"没有 BGM"的状态，其余系统不受影响。
 
