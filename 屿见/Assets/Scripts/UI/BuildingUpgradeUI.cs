@@ -289,7 +289,8 @@ namespace Yujian.UI
                 return $"Lv.{level} / {max}（已满级）";
             }
 
-            if (mode == BuildingUpgradeMode.MaxToInterval)
+            // x10 与 Max 都显示「升到目标等级共多少金币」（2026-12-24 加 x10）
+            if (mode != BuildingUpgradeMode.OneLevel)
             {
                 int target = upgrade.GetTargetLevel(mode);
                 int total = upgrade.SelectedTable.GetTotalCost(level, target);

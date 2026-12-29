@@ -1,0 +1,45 @@
+﻿模块,输出项,公式（文字）,公式（算式）,示例/备注,来源文件
+A 船只,航速,最终前进速度,forwardSpeed × Mac × 方向 × (1+BoatSpeedBonus),示例：14×(1+0.30)=18.2 m/s（3层航速+45% → 20.3）,PrototypeBoatMotor.cs / PrototypeGrowthModelFlow.cs
+A 船只,转向速度,转向角速度,turnSpeedDegrees × (1+BoatTurnBonus),默认 90°/s；3层(+60%) → 144°/s,PrototypeBoatMotor.cs
+A 船只,拉锯牵引,每帧牵引速度,指向聚合体 × pullPerMeter × 距离,距离 42m 时拉拽 8.4 m/s = 拉锯前进极速(14×0.6) → 平衡点 42m,PrototypeBoatMotor.cs ComputePullVelocity
+A 船只,船体生命,撞击扣血,currentHealth -= damagePerHit（受击后无敌 invulnerabilitySeconds）,3 点血 → 撞 3 次（最快每次间隔 1 秒）；归零 1 秒后强制返航,PrototypeBoatHealth.cs
+A 船只,聚合体碰撞半径,BodyRadius,"max(|scale.x|,|scale.z|) × 0.5 × 0.9",scale 3.4 → 1.53m,PrototypeBoatEnemy.cs
+B 钩爪,命中伤害,钩住瞬间伤害（含暴击）,hookDamage × (1+伤害强化等级×0.08) × (1+StrikeDamageBonus) × (1+HookDamageBonus) × [暴击?×critMultiplier] × RelicDamageMultiplier,例：基础 80、无强化、攻击流、停船：暴击 80×1.5×2×2=480；不暴击 80×1.5×2=240,PrototypeBoatGrapple.cs EffectiveHookDamage/RollHookDamage
+B 钩爪,暴击率,暴击概率,"clamp(暴击强化等级×0.03, 0, 0.6)",最高 60%（需 20 级强化）,PrototypeGrappleLoadout.cs
+B 钩爪,涨槽,每次向下滚一格,steps=1 → 耐力 += 5 + floor(攻击型等级/10) + StrikeGaugeStepsBonus,无加成 1 格=+5 耐力；100 上限下 1 格=5%,PrototypeBoatGrapple.OnCounterClockwise
+B 钩爪,自然衰减,被钩住每秒掉耐力,35/s × StaminaDecayScale × HookHoldDecayScale × GripDecayScale,HookHoldDecayScale = 1/(1+0.2×层数)；GripDecayScale=0.85^层数,PrototypeBoatGrapple.Tick / PrototypeBoatEnemy.DecayStamina
+B 钩爪,每圈伤害,转满 360° 伤害,round(50 × (1+loadout加成+旧成长加成+StrikeRevBonus+HookRevBonus) × (1+StrikeDamageBonus) × RelicMult),例：攻击流+攻击型Lv11(×1.63)+停船 → 50×1.63×1.5×2≈244,PrototypeBoatGrapple.ApplyRevolutionDamage
+B 钩爪,槽满重击,重击伤害（非分裂型）,EffectiveHookDamage × (critMultiplier + StrikeCritBonus) × RelicMult,例：攻击流停船 Lv1 无暴击强化：80×1.5×(2+0)×2=480,PrototypeBoatGrapple.Smash
+B 钩爪,槽满重击（分裂型）,按最大生命百分比,Σ_i [ (5%+1%×(L-1)+SplitPerHeadBonus) × (0.75+SplitDecayBonus)^i ]（i=0..头数-1，头数=2+floor(L/3)+SplitHeadsBonus）,Lv1+分裂流(+1头)=3 头 → 5%+3.75%+2.81%=11.56% 最大生命；×RelicMult,PrototypeBoatGrapple.EffectiveSplitSmashPercent
+B 钩爪,震动型 tick,拉锯期间每次持续伤害,"round(50×1.05^(L-1) × ShockTickDamageScale × (1+StrikeDamageBonus) × RelicMult)；间隔=max(0.05, 0.5×0.85^floor((L-1)/10) × 0.85^震频层数)",选震动流：ShockTickDamageScale=1.25+0.25×震伤层数,PrototypeBoatGrapple.Tick
+B 钩爪,附加钩爪命中,模型②自动武器命中伤害,HookDamageRoll × GetVampireWeaponDamageMultiplier(type) × ImpactFactor(type),震动 0.6 / 攻击 1.8 / 分裂 0.5 每头；例：武器Lv1×攻击=80×1.0×1.8=144,PrototypeBoatGrapple.AttachExtra
+B 钩爪,模型②自动震动 tick,自动震动持续伤害,50 × GetVampireWeaponDamageMultiplier(Shock) × RelicMult，每 0.5s,武器Lv8：倍率 1+7×0.15=2.05 → 102.5 点/0.5s,PrototypeBoatGrapple.TickExtras
+B 钩爪,收绳,每步拉回距离,reelMetersPerStep × steps,1 格=0.5m；向上滚最多放回脱钩时的绳长,PrototypeBoatGrapple.ReelBy
+C 渔网,回收,命中范围,圆网半径 = 5 + 1.0×层数,3层 → 8m,PrototypeBoatNet.EffectiveCircleRadius
+C 渔网,抛射,抛出速度,throwSpeed × (1+NetThrowSpeedBonus),3层 → 26×1.30=33.8 m/s,PrototypeBoatNet.EffectiveThrowSpeed
+D 战利品,每只掉块数,击碎聚体掉落块数,lootPerEnemy 4 + floor(LootGain强化/2) + 模型②多掉层数（≤3）,上限示例：4+(+3)+(+3)=10 块,PrototypeBoatLoot.SpawnForEnemy
+D 战利品,每块垃圾值,单块折算垃圾,"max(1, round(Random[40..60] × (1+GarbagePickupBonus)))",3层拾取量+15% → 46~69/块,PrototypeBoatLoot.AddCollected
+D 战利品,满载截断,载重封顶,本趟 Collected ≤ Capacity(等级)；末块只收剩余额度,例：舢板Lv1 载重 1000 → 约 17~25 块（40~60/块）,PrototypeBoatLoot.cs / PrototypeBoatCapacity.cs
+D 战利品,回岛结算,本趟垃圾入岛,DepositLoot：PlayerGarbage.AddGarbage(Collected)，随后清零,不回岛则不入账；回岛后垃圾可用于回收站,PrototypeBoatCombat.DepositLoot
+E 局内成长,讨海等级升级需求,升到 L+1 需要累计,floor(100 × 1.5^(L-1))，溢出结转到下一级,"L1→2:100；L2→3:150；L3→4:225；…；L15→16:29,192（详见 06 csv）",PrototypeGrowthModelFlow.GetGarbageRequirement
+E 局内成长,模型①流派基础,选流派即生效,震动：tick 倍率 +25%；攻击：所有伤害 +50%；分裂：+1 钩头,攻击流：钩爪命中/每圈/重击/持续伤害均 ×1.5,PrototypeGrowthModelCatalog.cs / Flow
+E 局内成长,模型①每层效果,专属 9 条,见 04_局内成长选项表.csv（每层 +%/×倍率/+步/+系数）,例：每圈伤害+20%/层（最多3层=+60%）；震伤+25%/层（加法进 tick 倍率）,PrototypeGrowthModelCatalog.cs
+E 局内成长,通用 12 条,两模型共用,船速+15%、转向+20%、拾取量+5%、拾取范围+0.5m、圆网半径+1m、收网速度+50%、抛网力度+10%、钩住时间+20%、每圈伤害+15%、钩爪伤害+10%、回收速度+15%、抛钩力度+10%,各最多 3 层；均为加法进对应倍率,PrototypeGrowthModelCatalog.cs
+E 局内成长,模型②武器倍率,单把武器伤害倍率,1 + (武器等级-1)×0.15 + 全伤害层数×0.10,Lv8 + 3层全伤害 → 1+1.05+0.30=2.35,PrototypeGrowthModelFlow.GetVampireWeaponDamageMultiplier
+E 局内成长,模型②冷却,武器冷却,"基准 × max(0.3, 1 - 冷却层数×0.10)",3层 → ×0.7；震动 1.8→1.26s,PrototypeGrowthModelFlow.GetVampireCooldown
+E 局内成长,模型②射程,自动武器索敌距离,30 + 3×层数,3层 → 39m,PrototypeGrowthModelFlow.GetVampireRange
+F 工作间,钩爪类型升级费,升到目标等级 target 的费用,round( base[type] × (1+0.12×(target-1))² × 节点倍率 )；节点倍率：分裂每3级×1.5、其余每10级×1.8,示例：震动 Lv1→2 = 500×1.12²=627；攻击 Lv10 = 560×2.08²×1.8=4361（逐级见 07 csv）,PrototypeGrappleLoadout.GetUpgradeCost
+F 工作间,强化升级费,第 target 级强化价格,"max(10, round(800×1.35^(target-1)×jitter))，jitter∈[0.85,1.15]",Lv1 约 680~920；Lv5 约 2258~3056,PrototypeGrappleLoadout.GetEnhancementCost
+F 工作间,槽位价格,第 n 个槽（从0数）,round(10 × 1.5^n),第1槽10；第2槽15；第3槽22；第4槽34（Mathf.RoundToInt 银行家舍入）,PrototypeGrappleLoadout.GetUnlockSlotCost
+F 工作间,船体载重,等级 L 的载重,floor(档基础 × 1.15^(档内偏移)),舢板Lv1=1000；Lv10=floor(1000×1.15^9)=3517；跃迁Lv11=10000（详见 05 csv）,PrototypeBoatCapacity.GetCapacity（详见 05 csv）
+F 工作间,船体升级费,L→L+1 费用,普通：round10(档基础费 × 1.2^档内偏移)；跃迁：新档基础费×2,舢板 L1→2=150；L10→11（跃迁到渔船）=1500×2=3000；L20→21=15000×2=30000,PrototypeBoatCapacity.GetUpgradeCost
+G 经济回收,垃圾→金币,回收站转换,每消耗 5 垃圾（×效率倍率）累计金币进度，满 1 发 1 金币，小数累计到下一批,效率 +10% → 5 垃圾=1.1 金币，0.1 累计到下一批,RecyclingQueue.Tick
+G 经济回收,回收站产能,总垃圾消耗速度,BaseGarbagePerSecond × Σ(各站等级倍率) × (1+全局回收速度加成),按资产：单站 25 垃圾/s；按代码默认：5 垃圾/s,RecyclingSystem.Advance
+G 经济回收,回收站队列,总容量,Σ_站(200+(等级-1)×20),3 座 1 级=600；3 座 100 级=6540,RecyclingSettings.GetQueueCapacityForLevel
+G 经济回收,建筑升级费,当前等级 L→L+1,round( base × growth^(L-1) ) × 间隔倍率；目标级为25倍数 ×2、50倍数 ×3（50优先）,普通表 L1→2=3；L24→25=3×1.15^23×2=149；L49→50=3×1.15^48×3=7375（逐级见 09 csv）,BuildingUpgradeTable（详见 09 csv）
+G 经济回收,建筑效果倍率,等级 L 的效果倍率,(1 + growthPerLevel×(L-1)) × intervalMult^floor(L/interval) × majorMult^floor(L/major),普通建筑 L50：(1+0.12×49)×1.15^2×1.5^1 ≈ 13.8 倍,BuildingUpgradeTable（详见 09 csv）
+H 挖矿(旧),石头工具攻击,L 级攻击力,2.2×1.5^(L-1)×2^floor(L/10),L10=2.2×1.5^9×2=169.3,MiningToolData.GetAttackAtLevel
+H 挖矿(旧),石头工具升级费,L→L+1 费用,round(10×1.5^(L-1) × [下一级是10倍数? ×2.5]),L1→2=10；L9→10=10×1.5^8×2.5≈641,MiningToolData.GetUpgradeCost
+I 漂流瓶,普通瓶金币,开启普通瓶,"max(10, round10( round(BossReward×1.2) × 1.5 ))",BossReward 120 → round(144×1.5)=216 → 取整到10 = 220,PrototypeBottleSystem.ComputeNormalCoinReward
+I 漂流瓶,黄金瓶金币,开启黄金瓶（金币结果）,"max(10, round5( round(BossReward×0.25) ))",BossReward 120 → 30 → 取整到5 = 30,PrototypeBottleSystem.ComputeCoinReward
+J 存档,存档版本,SaveData.version,当前 6；读档时旧版本迁移并按 Normalize 补默认,boatCapacityLevel 默认 1（1~30 夹取）,SaveData.cs

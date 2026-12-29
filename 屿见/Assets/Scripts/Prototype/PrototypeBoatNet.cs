@@ -158,8 +158,13 @@ namespace Yujian.Prototype
         /// <summary>当前是否还能再抛一张（飞行中 + 未收完的网 < 上限）。</summary>
         private bool CanThrow => flying.Count + ActiveNetCount < maxActiveNets;
 
-        /// <summary>当前生效的圆网半径 = 基础半径 + 渔网半径成长加成。</summary>
-        private float EffectiveCircleRadius => circleRadius + PrototypeGrowthModifiers.NetRadiusBonus;
+        /// <summary>当前生效的圆网半径 = 基础半径 + 旧 A/B 半径加成 + 局内通用「圆网半径 +1m/层」。</summary>
+        private float EffectiveCircleRadius =>
+            circleRadius + PrototypeGrowthModifiers.NetRadiusBonus + PrototypeGrowthModelFlow.NetRadiusBonus;
+
+        /// <summary>当前生效的抛网初速 = 基础 throwSpeed × (1 + 局内通用「抛网力度 +10%/层」)。</summary>
+        private float EffectiveThrowSpeed =>
+            throwSpeed * (1f + PrototypeGrowthModelFlow.NetThrowSpeedBonus);
 
         /// <summary>
         /// 退出战斗 / 重进战斗时清干净：在飞的网、已落水的网、圆环、预览全部销毁。
@@ -322,7 +327,7 @@ namespace Yujian.Prototype
             // 出手点与出手速度交给共享工具：钩爪用的是同一套，两边不会各算各的
             Vector3 launchPoint = PrototypeBoatBallistics.LaunchPoint(viewCamera);
             Vector3 launchVelocity = PrototypeBoatBallistics.LaunchVelocity(
-                viewCamera, throwSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
+                viewCamera, EffectiveThrowSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
 
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             body.name = "NetPoint";
@@ -393,12 +398,17 @@ namespace Yujian.Prototype
             AdvanceProjectiles(deltaTime);
             AdvanceNets(deltaTime);
 
+            // 预测圆只在右键按住（瞄准）时显示；没按右键时完全隐藏。
+            // 2026-12-22 用户要求：去掉空闲时常驻在海面上的预测圈。
+            // 已抛出、还在飞行 / 回收中的网的圆环是网本体（Bloom / Circle），不走这里，照常显示。
             if (aiming)
             {
                 UpdateAimPreview();
             }
-
-            DrawPreviewIfReady();
+            else if (areaLine != null && areaLine.enabled)
+            {
+                HideArea();
+            }
         }
 
         private void AdvanceProjectiles(float deltaTime)
@@ -594,8 +604,10 @@ namespace Yujian.Prototype
 
             // 收网速度：12-05 拍板的 B 方案（线性）
             //   v = 基础力度 × (1 + 调节指数 × N) × 成长倍率
+            // 2026-12-22 通用项「收网速度 +50%/层」
             float speed = retractBaseSpeed * (1f + retractIndex * total)
-                          * PrototypeGrowthModifiers.NetRetractSpeedScale;
+                          * PrototypeGrowthModifiers.NetRetractSpeedScale
+                          * (1f + PrototypeGrowthModelFlow.NetRetractSpeedBonus);
 
             float distance = boat != null
                 ? Vector2.Distance(PrototypeBoatGeometry.ToFlat(boat.position), PrototypeBoatGeometry.ToFlat(point))
@@ -801,20 +813,6 @@ namespace Yujian.Prototype
             return loot != null ? loot.TryCollectPiece(piece) : piece.Collect();
         }
 
-        /// <summary>没有网也没有瞄准时，在落点画一圈「这一网会罩多大」的预览。</summary>
-        private void DrawPreviewIfReady()
-        {
-            if (aiming || flying.Count > 0 || activeNets.Count > 0)
-            {
-                return;
-            }
-
-            if (PredictLanding(out Vector3 landing))
-            {
-                DrawCircleOn(areaLine, new Vector3(landing.x, waterLevel, landing.z), EffectiveCircleRadius);
-            }
-        }
-
         /// <summary>
         /// 右键按住时的预览：
         ///   1. 抛物线轨迹（与真实抛射同一套参数）；
@@ -830,7 +828,7 @@ namespace Yujian.Prototype
 
             Vector3 position = PrototypeBoatBallistics.LaunchPoint(viewCamera);
             Vector3 velocity = PrototypeBoatBallistics.LaunchVelocity(
-                viewCamera, throwSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
+                viewCamera, EffectiveThrowSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
 
             const int maxPoints = 60;
             const float step = 0.02f;
@@ -887,37 +885,6 @@ namespace Yujian.Prototype
             }
 
             HideArea();
-        }
-
-        /// <summary>按当前姿态模拟一次抛射，用来画预览。参数与真实抛射完全一致。</summary>
-        private bool PredictLanding(out Vector3 landing)
-        {
-            landing = Vector3.zero;
-
-            if (viewCamera == null)
-            {
-                return false;
-            }
-
-            Vector3 position = PrototypeBoatBallistics.LaunchPoint(viewCamera);
-            Vector3 velocity = PrototypeBoatBallistics.LaunchVelocity(
-                viewCamera, throwSpeed, launchLiftDegrees, minElevationDegrees, maxElevationDegrees);
-
-            const float step = 0.02f;
-
-            for (float elapsed = 0f; elapsed < maxFlightSeconds; elapsed += step)
-            {
-                velocity += Vector3.down * (gravity * step);
-                position += velocity * step;
-
-                if (position.y <= waterLevel)
-                {
-                    landing = new Vector3(position.x, waterLevel, position.z);
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private void UpdateHud()

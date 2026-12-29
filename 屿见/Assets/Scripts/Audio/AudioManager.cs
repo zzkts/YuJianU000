@@ -96,6 +96,7 @@ namespace Yujian.Audio
         private void OnEnable()
         {
             EventBus.Subscribe<MoneyChanged>(HandleMoneyChanged);
+            EventBus.Subscribe<GarbageChanged>(HandleGarbageChanged);
             EventBus.Subscribe<InventoryChanged>(HandleInventoryChanged);
             EventBus.Subscribe<OreHit>(HandleOreHit);
             EventBus.Subscribe<BlueprintAnchored>(HandleBlueprintAnchored);
@@ -113,6 +114,7 @@ namespace Yujian.Audio
         private void OnDisable()
         {
             EventBus.Unsubscribe<MoneyChanged>(HandleMoneyChanged);
+            EventBus.Unsubscribe<GarbageChanged>(HandleGarbageChanged);
             EventBus.Unsubscribe<InventoryChanged>(HandleInventoryChanged);
             EventBus.Unsubscribe<OreHit>(HandleOreHit);
             EventBus.Unsubscribe<BlueprintAnchored>(HandleBlueprintAnchored);
@@ -455,6 +457,15 @@ namespace Yujian.Audio
             else if (changed.Delta < 0)
             {
                 Play(AudioId.CoinSpend);
+            }
+        }
+
+        private void HandleGarbageChanged(GarbageChanged changed)
+        {
+            // Delta < 0 表示投入回收站 / 垃圾出袋；捡垃圾（Delta > 0）留给后续专属拾取音
+            if (changed.Delta < 0)
+            {
+                Play(AudioId.GarbageGain);
             }
         }
 

@@ -4,13 +4,14 @@ using UnityEngine.UI;
 namespace Yujian.UI
 {
     /// <summary>
-    /// 图鉴的运行时接线：进入 Play Mode 后自动创建图鉴界面宿主，并在底部导航栏加一个「图鉴」按钮。
+    /// 图鉴的运行时接线：进入 Play Mode 后自动创建图鉴界面宿主；底部导航栏的「图鉴」按钮
+    /// 优先用场景里的实体按钮，场景里没有时才在运行时补一个。
     ///
-    /// 为什么不在场景里手动摆：
-    ///   · 图鉴是新增系统，不想为了它改 GameScene 的序列化数据；
-    ///   · 按钮与面板全部由代码创建，删掉本文件就能整体回退，场景不会留下残骸。
-    /// 如果以后想改成场景里手摆，只要场景里已经有一个 <see cref="CodexUI"/>，
-    /// 这里就不会再重复创建；按钮也会按名字「Button_图鉴」去重。
+    /// 2026-12-26：用户要求把「图鉴按钮」这个隐性 UI 做成硬编码实体。
+    /// 现在 Test.unity 的 BottomNav/Button_图鉴 是真实的场景对象（Image / Button / Text 在编辑期可见可拖），
+    /// 点击由按钮上的 <see cref="CodexNavButton"/> 在 Awake 绑到 CodexUI.Toggle；
+    /// 本类走到这里检测到已有按钮就跳过创建（缺组件时兜底补挂）。
+    /// 场景里没有按钮（比如 GameScene 还没摆实体）时仍走下面的运行时生成，行为不变。
     /// </summary>
     public static class CodexBootstrap
     {
@@ -39,9 +40,24 @@ namespace Yujian.UI
 
             Transform nav = FindDeep(canvas.transform, "BottomNav");
 
-            if (nav != null && nav.Find("Button_图鉴") != null)
+            if (nav != null)
             {
-                return;
+                Transform existing = nav.Find("Button_图鉴");
+
+                if (existing != null)
+                {
+                    // 2026-12-26：场景里已有实体按钮（Test.unity 的 BottomNav/Button_图鉴）。
+                    // 正常它自带 CodexNavButton 完成点击绑定；这里只兜底「组件被删 / 同名空按钮」。
+                    if (existing.GetComponent<CodexNavButton>() == null)
+                    {
+                        existing.gameObject.AddComponent<CodexNavButton>();
+
+                        Debug.LogWarning("[CodexBootstrap] 场景里的 Button_图鉴 没有 CodexNavButton，" +
+                                         "已自动补挂（否则点击没反应）。", existing);
+                    }
+
+                    return;
+                }
             }
 
             Button reference = null;
@@ -76,7 +92,9 @@ namespace Yujian.UI
 
             Button button = buttonObject.GetComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(CodexUI.Toggle);
+
+            // 点击绑定走与场景实体按钮同一个组件（CodexNavButton.Awake → onClick += CodexUI.Toggle）
+            buttonObject.AddComponent<CodexNavButton>();
 
             Text referenceText = reference != null ? reference.GetComponentInChildren<Text>(true) : null;
             Text label = CreateText(buttonObject.transform,

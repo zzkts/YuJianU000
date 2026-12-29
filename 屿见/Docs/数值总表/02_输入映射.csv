@@ -1,0 +1,24 @@
+﻿模块,阶段/场景,输入设备,操作,效果,关联参数,来源文件,状态
+出海,船上驾驶,键盘,W / S,前进 / 倒退（倒退 ×0.55）,forwardSpeed 14；reverseSpeedScale 0.55,PrototypeBoatMotor.cs,生效
+出海,船上驾驶,键盘,A / D,左转 / 右转,turnSpeedDegrees 90°/s,PrototypeBoatMotor.cs,生效
+出海,船上驾驶,手柄,左摇杆,模拟量同时给油门与转向（死区 0.15，优先于键盘）,死区 0.15；极速 14；转向 90°/s,PrototypeBoatMotor.cs,生效
+出海,视角,鼠标,移动鼠标,环顾/瞄准（yaw 自由，pitch ±55°）；锁定时平滑锁定目标,mouseSensitivity 0.12；pitch ±55；lockTurnSpeed 6；lockPitchRange 15,PrototypeBoatMotor.cs,生效
+出海,视角/光标,键盘,Esc,切换鼠标锁定（解锁后可点界面/岛）,—,PrototypeBoatMotor.cs,生效
+出海,钩爪发射,鼠标,左键按下,主钩爪发射（空闲时）；多槽/分裂一次发多只,hookSpeed 62；fireScatterDegrees ±4°/±2°,PrototypeBoatCombat.cs,生效
+出海,钩爪拉锯/收绳,鼠标滚轮,向下滚一格（-120）,回收方向：涨攻击槽 1 步（+5 耐力）/ 收绳阶段拉近 0.5 米；转杆画面顺时针,wheelDegreesPerNotch 30；gaugeDegreesPerStep 30；reelMetersPerStep 0.5,PrototypeBoatCombat.cs / PrototypeBoatGrapple.cs,生效
+出海,钩爪拉锯/收绳,鼠标滚轮,向上滚一格（+120）,反向：扣槽 1 步（-8 耐力）；收绳阶段放绳（≤脱钩绳长）；转杆逆时针,enemyStaminaLoss 8,PrototypeBoatCombat.cs / PrototypeBoatGrapple.cs,生效
+出海,钩爪（遗留）,鼠标,画圈（逆时针涨槽/顺时针扣槽）,代码仍保留 ApplyMouseTurn，Combat 已不再调用（滚轮取代）,minTurnPixels 2；maxStepDegrees 90；deadZone 3°,PrototypeBoatGrapple.cs,已停用
+出海,渔网,鼠标,右键按住,进入瞄准：显示弹道与圆网落点范围，不抛,circleRadius 5；抛射 26 m/s,PrototypeBoatCombat.cs / PrototypeBoatNet.cs,生效
+出海,渔网,鼠标,右键松开,抛出圆网（落点半径 5m 内垃圾被锁定后收回）,throwSpeed 26；gravity 28；maxFlightSeconds 4,PrototypeBoatCombat.cs / PrototypeBoatNet.cs,生效
+出海,工作间,鼠标,左键点击岛上工作间物体,打开钩爪/船体直购面板（PrototypeGrappleSelectWindow）,maxRayDistance 300,PrototypeGrappleWorkbench.cs,生效
+出海/岛上,直购面板,键盘,C 或 Tab,开关直购面板（blockDuringBattle 时战斗中被屏蔽）,toggleKey C / alternateKey Tab,PrototypeGrappleSelectWindow.cs,生效
+出海,强化三选一,鼠标,左键点击选项,选择一项流派/强化并生效；面板打开时世界停更,每次面板 3 条候选,RunBuffPanel.cs / PrototypeGrowthModelFlow.cs,生效
+出海,返航,驾驶,驶入返航门并停留,进岛/返航：停在返航门内 3 秒（半径 8.55m）；船体归零 1 秒后强制返航,radius 8.55；holdSeconds 3；sunkReturnDelay 1,PrototypeBattleExitGate.cs / PrototypeBoatHealth.cs,生效
+出海,战斗暂停,系统,打开三选一面板或工作间面板,世界冻结：Combat/Enemy/Motor 输入停更；讨海条不累计,—,PrototypeBoatCombat.cs / PrototypeGrowthModelFlow.cs,生效
+岛上,漂流瓶,鼠标,左键点击漂流瓶,开启瓶：故事/金币/钥匙解锁建筑,dwellSeconds 90,PrototypeBottleSystem.cs,生效
+岛上,漂流瓶介绍窗,键盘/鼠标,Enter / Space / Esc / 左键点击,关闭介绍界面,—,PrototypeBottleIntroUI.cs,生效
+岛上,漂流瓶调试,键盘,F1 / 1 / 2 / 3 / 4,开/关调试面板；1/2/3 生成对应瓶，4 触发刷新,toggleKey F1,PrototypeBottleDevPanel.cs,生效
+岛上,建筑选择,鼠标,左键点击建筑 / 点空地取消,选中建筑并打开升级/强化,holdSeconds 0.4；maxPickDistance 200,BuildingPointerInteraction.cs / Test.unity,生效
+岛上,建筑升级,鼠标,点击升级按钮 / 左下角模式切换,按 x1 / x10 / Max 升级；模式循环 x1→x10→Max,OneLevel / TenLevels / MaxToInterval,BuildingUpgradeModeToggle.cs / BuildingUpgrade.cs,生效
+岛上,建筑镜头,鼠标,右键旋转 / 中键平移 / 滚轮缩放,建筑模式相机：pitch 15~85°，距离 20~100，每格缩放 4,rotateSensitivity 0.25；zoomStepPerNotch 4,BuildingCameraController.cs / Test.unity,生效
+旧挖矿,点击挖矿,鼠标,左键点击矿石,造成伤害（旧关卡玩法，当前主循环已弃用）,criticalDamageMultiplier 2；spawnChancePercent 8,MiningInput.cs / DamageSystem.cs,旧玩法

@@ -1,0 +1,124 @@
+{
+  "name": "yujian_organ_layer",
+  "seed": 20261226,
+  "bpm": 72,
+  "bars": 12,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "chordProgression": [
+    [
+      "I",
+      [
+        50,
+        54,
+        57
+      ]
+    ],
+    [
+      "vi",
+      [
+        59,
+        62,
+        66
+      ]
+    ],
+    [
+      "IV",
+      [
+        55,
+        59,
+        62
+      ]
+    ],
+    [
+      "V",
+      [
+        57,
+        61,
+        64
+      ]
+    ],
+    [
+      "I",
+      [
+        50,
+        54,
+        57
+      ]
+    ],
+    [
+      "vi",
+      [
+        59,
+        62,
+        66
+      ]
+    ],
+    [
+      "IV",
+      [
+        55,
+        59,
+        62
+      ]
+    ],
+    [
+      "V",
+      [
+        57,
+        61,
+        64
+      ]
+    ],
+    [
+      "I",
+      [
+        50,
+        54,
+        57
+      ]
+    ],
+    [
+      "vi",
+      [
+        59,
+        62,
+        66
+      ]
+    ],
+    [
+      "IV",
+      [
+        55,
+        59,
+        62
+      ]
+    ],
+    [
+      "V",
+      [
+        57,
+        61,
+        64
+      ]
+    ]
+  ],
+  "durationSeconds": 40.0,
+  "frames": 1764000,
+  "channels": 2,
+  "sampleRate": 44100,
+  "rmsDbfs": -26.09,
+  "peakDbfs": -14.0,
+  "energyCentroidHz": 636.6,
+  "energyBelow1kHz": 87.76,
+  "energy1to3kHz": 12.11,
+  "clippedSamples": 0,
+  "firstFrame": [
+    0.0,
+    0.0
+  ],
+  "lastFrame": [
+    0.0,
+    0.0
+  ]
+}

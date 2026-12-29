@@ -14,6 +14,11 @@ namespace Yujian.Building
 
         /// <summary>点一次升到下一个等级间隔（10 的倍数），钱不够就停在买得起的那级。</summary>
         MaxToInterval = 1,
+
+        /// <summary>
+        /// 点一次升 10 级（2026-12-24 新增；不超过等级上限，途中遇到强化节点会停下）。
+        /// </summary>
+        TenLevels = 2,
     }
 
     /// <summary>
@@ -182,7 +187,7 @@ namespace Yujian.Building
 
         /// <summary>
         /// 当前模式下点一次能升几级（用来显示按钮上的「可升级次数」）。
-        /// x1 恒为 0/1；Max 为金币够连升到目标等级的次数。
+        /// x1 恒为 0/1；x10 / Max 为金币够连升到目标等级的次数（上限分别是 10 级 / 到间隔）。
         /// </summary>
         public int GetAffordableLevelCount(BuildingUpgradeMode mode)
         {
@@ -198,7 +203,8 @@ namespace Yujian.Building
         }
 
         /// <summary>
-        /// 当前模式下的目标等级：x1 = 下一级，Max = 下一个 10 级边界（不超过上限）。
+        /// 当前模式下的目标等级：x1 = 下一级；x10 = 当前等级 +10；Max = 下一个 10 级边界（不超过上限）。
+        /// x10 / Max 都不能跨过待选的强化节点（和 Max 一样停在节点等级）。
         /// 有待选节点时目标就是当前等级（按钮只用于重新打开选择窗口）。
         /// </summary>
         public int GetTargetLevel(BuildingUpgradeMode mode)
@@ -215,14 +221,35 @@ namespace Yujian.Building
                 return CurrentLevel;
             }
 
-            return mode == BuildingUpgradeMode.MaxToInterval
-                ? table.GetMaxModeTargetLevel(CurrentLevel)
-                : Mathf.Min(CurrentLevel + 1, table.MaxLevel);
+            if (mode == BuildingUpgradeMode.MaxToInterval)
+            {
+                return table.GetMaxModeTargetLevel(CurrentLevel);
+            }
+
+            if (mode == BuildingUpgradeMode.TenLevels)
+            {
+                int target = Mathf.Min(CurrentLevel + 10, table.MaxLevel);
+
+                // 途中遇到强化节点先停下（和 Max 同一口径：节点必须选完才能继续升）
+                if (table.EnhancementNodeTable != null)
+                {
+                    int nextNodeLevel = table.EnhancementNodeTable.GetNextTriggerLevel(CurrentLevel);
+
+                    if (nextNodeLevel > 0)
+                    {
+                        target = Mathf.Min(target, nextNodeLevel);
+                    }
+                }
+
+                return target;
+            }
+
+            return Mathf.Min(CurrentLevel + 1, table.MaxLevel);
         }
 
         /// <summary>
-        /// 按当前模式升级一次。x1 升 1 级；Max 尽量升到下一个间隔，钱不够就停在买得起的那级。
-        /// 升到强化节点等级时**立刻停下**，等玩家选完强化才能继续。
+        /// 按当前模式升级一次。x1 升 1 级；x10 升 10 级；Max 尽量升到下一个间隔，钱不够就停在买得起的那级。
+        /// 升到强化节点等级时**立刻停下**，等玩家选完强化才能继续（x10 同样适用）。
         /// </summary>
         /// <param name="mode">升级方式。</param>
         /// <param name="message">给玩家看的提示。</param>

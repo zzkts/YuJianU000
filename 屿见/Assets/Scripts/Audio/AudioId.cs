@@ -28,6 +28,9 @@ namespace Yujian.Audio
         CoinSpend = 21,
         ItemGain = 22,
 
+        /// <summary>垃圾入袋 / 投入回收站（P1 新增，事件 GarbageChanged）。</summary>
+        GarbageGain = 23,
+
         // ---------------- 挖矿 ----------------
         OreHit = 30,
         OreBreak = 31,
@@ -39,6 +42,15 @@ namespace Yujian.Audio
         MaterialUndone = 43,
         BuildComplete = 44,
         BuildingRemoved = 45,
+
+        /// <summary>建筑升级成功（P1 新增，事件 BuildingUpgraded）。</summary>
+        BuildingUpgraded = 46,
+        /// <summary>选中建筑强化分支（P1 新增，事件 BuildingEnhancementSelected）。</summary>
+        BuildingEnhancementSelected = 47,
+        /// <summary>选中建筑、蓝图出现（P1 新增，事件 BlueprintOpened）。</summary>
+        BlueprintOpened = 48,
+        /// <summary>建筑迁移落位（P1 新增，事件 BuildingMoved）。</summary>
+        BuildingMoved = 49,
 
         // ---------------- 商店 / 成长 ----------------
         PurchaseSuccess = 50,

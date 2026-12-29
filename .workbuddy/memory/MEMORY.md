@@ -51,3 +51,10 @@
 - 正式场景：`Assets/Scenes/GameScene.unity`；验证场景一律另建，命名 `Prototype_*.unity`。
 
 5. **建筑模型摆放朝向固定为 X -90°、Z 180°**（2026-12-13 强制）。模型是 Z-up 导出，不转会躺倒；所有建筑一视同仁。修复系统里用 `BuildingRepairSite.CorrectModelRotation(rotation)`。
+
+## My Game 技能库调用授权（2026-12-29 用户明确要求）
+
+- 用户已把 `My Game/.agents/skills` 的 83 个 gamedev 技能安装到 `C:/Users/Admit/.workbuddy/skills/`（入口 `router`，按 `My Game/AGENTS.md` 先路由）。
+- **有需要时我可以自行选用其中任意 Agent 或 Skill，不必事先征得同意**（用户原话）。方式：直接读 `C:/Users/Admit/.workbuddy/skills/<name>/SKILL.md`（及 `references/`、技能内的 `agents/openai.yaml`）按其流程执行。
+- **触发门槛极低（2026-12-29 用户强调）：只要话题与某技能有一点点相关，就直接去读、去用，不要先权衡“值不值得用”。** 回答前先按 `router` 的意图表扫一遍匹配技能（设计/构筑→`roguelike` `rpg` `card-game`；手感→`game-feel`；HUD/弹窗→`game-ui-ux`；数值→`rpg`/`roblox-simulator-economy`；存档→`save-systems`；性能→`performance-optimization`；Unity API→`unity-*`；文档→`game-docs`；美术→`game-visuals`/`create-game-assets`；原型→`prototype-fast`）。回答末尾用一行注明这次参考了哪些技能（没用到就写「本轮未命中技能」）。
+- 边界：它们只是外部方法论/检查清单，**不覆盖本项目既有强制准则**（80/20 反驳、叙事一致性自检、最小开销实现、编译过须标未 Play、验证性功能自带还原）；与本项目事实冲突时以项目事实为准。

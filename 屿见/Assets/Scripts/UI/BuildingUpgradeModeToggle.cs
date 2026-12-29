@@ -33,11 +33,17 @@ namespace Yujian.UI
         [Tooltip("升到下一个等级间隔时的按钮文字")]
         [SerializeField] private string maxLabel = "Max";
 
+        [Tooltip("每次升 10 级时的按钮文字（2026-12-24 新增）")]
+        [SerializeField] private string tenLevelsLabel = "x10";
+
         [Tooltip("x1 模式的悬停说明")]
         [SerializeField] private string oneLevelTooltip = "x1——每次升一级";
 
         [Tooltip("Max 模式的悬停说明")]
         [SerializeField] private string maxTooltip = "Max——升级到等级间隔";
+
+        [Tooltip("x10 模式的悬停说明")]
+        [SerializeField] private string tenLevelsTooltip = "x10——每次升 10 级";
 
         [Tooltip("悬停说明相对光标的偏移（默认放在光标右方）")]
         [SerializeField] private Vector2 tooltipCursorOffset = new Vector2(18f, 0f);
@@ -70,12 +76,23 @@ namespace Yujian.UI
             HideTooltip();
         }
 
-        /// <summary>切换一次方式。</summary>
+        /// <summary>切换一次方式：x1 → x10 → Max → x1（2026-12-24 加 x10 档）。</summary>
         public void Cycle()
         {
-            Mode = Mode == BuildingUpgradeMode.OneLevel
-                ? BuildingUpgradeMode.MaxToInterval
-                : BuildingUpgradeMode.OneLevel;
+            switch (Mode)
+            {
+                case BuildingUpgradeMode.OneLevel:
+                    Mode = BuildingUpgradeMode.TenLevels;
+                    break;
+
+                case BuildingUpgradeMode.TenLevels:
+                    Mode = BuildingUpgradeMode.MaxToInterval;
+                    break;
+
+                default:
+                    Mode = BuildingUpgradeMode.OneLevel;
+                    break;
+            }
 
             Refresh();
             OnModeChanged?.Invoke(Mode);
@@ -88,7 +105,7 @@ namespace Yujian.UI
                 return;
             }
 
-            tooltipText.text = Mode == BuildingUpgradeMode.OneLevel ? oneLevelTooltip : maxTooltip;
+            tooltipText.text = TooltipOf(Mode);
             tooltipText.gameObject.SetActive(true);
             PositionTooltip(eventData.position);
         }
@@ -160,12 +177,32 @@ namespace Yujian.UI
         {
             if (labelText != null)
             {
-                labelText.text = Mode == BuildingUpgradeMode.OneLevel ? oneLevelLabel : maxLabel;
+                labelText.text = LabelOf(Mode);
             }
 
             if (tooltipText != null && tooltipText.gameObject.activeSelf)
             {
-                tooltipText.text = Mode == BuildingUpgradeMode.OneLevel ? oneLevelTooltip : maxTooltip;
+                tooltipText.text = TooltipOf(Mode);
+            }
+        }
+
+        private string LabelOf(BuildingUpgradeMode mode)
+        {
+            switch (mode)
+            {
+                case BuildingUpgradeMode.TenLevels: return tenLevelsLabel;
+                case BuildingUpgradeMode.MaxToInterval: return maxLabel;
+                default: return oneLevelLabel;
+            }
+        }
+
+        private string TooltipOf(BuildingUpgradeMode mode)
+        {
+            switch (mode)
+            {
+                case BuildingUpgradeMode.TenLevels: return tenLevelsTooltip;
+                case BuildingUpgradeMode.MaxToInterval: return maxTooltip;
+                default: return oneLevelTooltip;
             }
         }
 

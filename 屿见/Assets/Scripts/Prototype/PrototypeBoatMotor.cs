@@ -106,6 +106,12 @@ namespace Yujian.Prototype
         /// <summary>鼠标是否锁定。输入层发左键/右键前会问它。</summary>
         public bool CursorLocked => cursorLocked;
 
+        /// <summary>
+        /// 船体被垃圾聚合体挡住（相撞）时抛出，参数是撞上的那只聚合体。
+        /// 2026-12-24：由战斗主类转给 <see cref="PrototypeBoatHealth"/> 扣血。
+        /// </summary>
+        public event Action<PrototypeBoatEnemy> HullCollided;
+
         /// <summary>由 <see cref="PrototypeBoatCombat"/> 注入依赖。</summary>
         public void Initialize(Transform boatTransform, Camera camera, PrototypeBoatGrapple grappleRef,
             Action<string> promptHandler, float waterY, IReadOnlyList<PrototypeBoatEnemy> enemyList)
@@ -147,7 +153,10 @@ namespace Yujian.Prototype
             // 只会觉得按 W 之后莫名其妙走到别处去了。
             // 船体转向吃出海成长加成（「转向 +20%」）；相机 lookYaw 仍按原速跟船，避免画面灵敏度被放大
             float turnDelta = turnInput * turnSpeedDegrees * deltaTime;
-            boatYaw += turnDelta * PrototypeGrowthModifiers.BoatTurnScale;
+
+            // 2026-12-22：局内成长「小船转向速度 +15%/层」；与旧的出海成长倍率相乘（旧方案在模型启用时为 1）
+            boatYaw += turnDelta * PrototypeGrowthModifiers.BoatTurnScale
+                       * (1f + PrototypeGrowthModelFlow.BoatTurnBonus);
 
             // 锁定视角时相机自己盯着目标，不跟船头转（否则会一边转一边追，画面打摆）
             if (lookLockTarget == null)
@@ -163,7 +172,10 @@ namespace Yujian.Prototype
             float reverseScale = forwardInput < 0f ? reverseSpeedScale : 1f;
 
             // 坦克式：只有沿船头的前进/后退，没有横向平移
-            inputVelocity = boat.forward * (forwardInput * forwardSpeed * PrototypeGrowthModifiers.BoatSpeedScale * reverseScale * scale);
+            // 2026-12-22：局内成长「小船移动速度 +10%/层」（加法累计 → 乘在基础航速上；旧方案倍率在模型启用时为 1）
+            inputVelocity = boat.forward * (forwardInput * forwardSpeed * PrototypeGrowthModifiers.BoatSpeedScale
+                                            * (1f + PrototypeGrowthModelFlow.BoatSpeedBonus)
+                                            * reverseScale * scale);
 
             netVelocity = inputVelocity + ComputePullVelocity();
 
@@ -171,10 +183,17 @@ namespace Yujian.Prototype
             Vector3 position = boat.position + netVelocity * deltaTime;
 
             // 挡船：船是直接改 transform 的，物理引擎不会拦它，所以自己推开
-            position = PrototypeBoatCollision.Resolve(position, boat.forward, hullHalfLength, hullRadius, obstacles);
+            // 2026-12-24：同时取出「这一帧撞上了谁」，抛给船体生命扣血
+            position = PrototypeBoatCollision.Resolve(position, boat.forward, hullHalfLength, hullRadius, obstacles,
+                out PrototypeBoatEnemy collidedEnemy);
 
             position.y = waterLevel + boatHeight + Mathf.Sin(bobPhase * bobFrequency) * bobAmplitude;
             boat.position = position;
+
+            if (collidedEnemy != null)
+            {
+                HullCollided?.Invoke(collidedEnemy);
+            }
         }
 
         /// <summary>

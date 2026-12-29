@@ -13,6 +13,9 @@ namespace Yujian.Prototype
 
         /// <summary>模型② 通用强化：冷却、射程、全伤害、掉落垃圾。</summary>
         VampireCommon = 2,
+
+        /// <summary>出海通用强化（两模型共用；tag 分 船体 / 渔网 / 钩爪）：船速 / 转向 / 拾取 / 渔网 / 钩爪通用。</summary>
+        CommonUpgrade = 3,
     }
 
     /// <summary>局内成长模型的一个候选项（静态定义，不存盘）。数值全部 [PLACEHOLDER]。</summary>
@@ -28,6 +31,9 @@ namespace Yujian.Prototype
         public GrappleType type;
 
         public GrowthModelOptionKind kind;
+
+        /// <summary>通用项的分类标签（船体 / 渔网 / 钩爪），用于 FormatOptionLabel 的前缀；其它类型可空。</summary>
+        public string tag;
 
         /// <summary>每层数值，含义见各常量注释（模型①：+% 加法 / ×倍率 / 步数 / 系数增量；模型②：层数 / 百分比 / 米 / 块）。</summary>
         public float value;
@@ -293,7 +299,214 @@ namespace Yujian.Prototype
             },
         };
 
+        // ================= 出海通用强化（2026-12-22，两模型共用；不绑定流派） =================
+        //
+        // 讨海等级提升后的三选一不再只出钩爪流派/武器：以下 12 条通用项两模型都可能出
+        // （模型①：本流派专属强化 + 通用项；模型②：武器/通用 + 通用项）。
+        // 其中 6 条是恢复旧出海成长（A/B）的属性：钩住时间 / 每圈伤害 / 圆网半径 / 收网速度 / 航速 / 转向；
+        // 另外 6 条是新补的船体/渔网/钩爪通用项。
+        // 数值全部 [PLACEHOLDER]，加法合成（1 + 每层值 × 层数），每项最多 3 层，回岛清零。
+        // ⚠️ 航速 / 转向统一采用旧出海成长口径（+15% / +20% 每层）。
+        // ⚠️ 模型① 锁定流派时，与流派专属撞属性的两条会被剔除（见 Flow.IsCommonExcludedForLockedStream）：
+        //    攻击流剔除 hook_rev_damage_up（专属「每圈伤害 +20%」）；震动流剔除 hook_hold_up（专属「缠紧」）。
+
+        public const int CommonMaxStacks = 3;
+
+        // 选项下标（与 CommonOptions 数组顺序一一对应）
+        public const int CommonBoatSpeed = 0;
+        public const int CommonBoatTurn = 1;
+        public const int CommonPickupAmount = 2;
+        public const int CommonPickupRange = 3;
+        public const int CommonNetRadius = 4;
+        public const int CommonNetRetract = 5;
+        public const int CommonNetThrow = 6;
+        public const int CommonHookHold = 7;
+        public const int CommonHookRevDamage = 8;
+        public const int CommonHookDamage = 9;
+        public const int CommonHookRetract = 10;
+        public const int CommonHookThrow = 11;
+        public const int CommonOptionCount = 12;
+
+        /// <summary>船体 · 航速：每层 +15%（旧出海成长口径）。</summary>
+        public const float BoatSpeedPerStack = 0.15f;
+
+        /// <summary>船体 · 转向：每层 +20%（旧出海成长口径）。</summary>
+        public const float BoatTurnPerStack = 0.20f;
+
+        /// <summary>船体 · 拾取垃圾量：每层 +5%（每块折算的垃圾数值提高）。</summary>
+        public const float GarbagePickupPerStack = 0.05f;
+
+        /// <summary>船体 · 拾取范围：每层 +0.5 米（船压过去自动收走垃圾的半径）。</summary>
+        public const float PickupRangePerStack = 0.5f;
+
+        /// <summary>渔网 · 圆网半径：每层 +1 米（旧出海成长口径）。</summary>
+        public const float NetRadiusPerStack = 1f;
+
+        /// <summary>渔网 · 收网速度：每层 +50%（旧出海成长口径）。</summary>
+        public const float NetRetractSpeedPerStack = 0.5f;
+
+        /// <summary>渔网 · 抛网力度：每层 +10%（缩放 throwSpeed，瞄准预览同步）。</summary>
+        public const float NetThrowSpeedPerStack = 0.10f;
+
+        /// <summary>钩爪 · 钩住时间：每层 +20%（旧出海成长口径；耐力衰减 ÷(1+加成)）。</summary>
+        public const float HookHoldTimePerStack = 0.20f;
+
+        /// <summary>钩爪 · 每圈伤害：每层 +15%（旧出海成长口径）。</summary>
+        public const float HookRevDamagePerStack = 0.15f;
+
+        /// <summary>钩爪 · 钩爪伤害：每层 +10%（钩住命中与重击基础同步提高）。</summary>
+        public const float HookDamagePerStack = 0.10f;
+
+        /// <summary>钩爪 · 回收速度：每层 +15%（收绳 / 附加钩爪回收的飞行速度）。</summary>
+        public const float HookRetractSpeedPerStack = 0.15f;
+
+        /// <summary>钩爪 · 抛钩力度：每层 +10%（缩放 hookSpeed，弹道预览同步）。</summary>
+        public const float HookThrowSpeedPerStack = 0.10f;
+
+        public static readonly GrowthModelOption[] CommonOptions =
+        {
+            new GrowthModelOption
+            {
+                id = "boat_speed_up",
+                label = "小船移动速度 +15%",
+                tag = "船体",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = BoatSpeedPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "boat_turn_up",
+                label = "小船转向速度 +20%",
+                tag = "船体",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = BoatTurnPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "garbage_pickup_up",
+                label = "拾取垃圾量 +5%",
+                tag = "船体",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = GarbagePickupPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "garbage_pickup_range_up",
+                label = "拾取范围 +0.5m",
+                tag = "船体",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = PickupRangePerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "net_radius_up",
+                label = "圆网半径 +1m",
+                tag = "渔网",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = NetRadiusPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "net_retract_speed_up",
+                label = "收网速度 +50%",
+                tag = "渔网",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = NetRetractSpeedPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "net_throw_speed_up",
+                label = "抛网力度 +10%",
+                tag = "渔网",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = NetThrowSpeedPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "hook_hold_up",
+                label = "钩住时间 +20%",
+                tag = "钩爪",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = HookHoldTimePerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "hook_rev_damage_up",
+                label = "每圈伤害 +15%",
+                tag = "钩爪",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = HookRevDamagePerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "hook_damage_up",
+                label = "钩爪伤害 +10%",
+                tag = "钩爪",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = HookDamagePerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "hook_retract_speed_up",
+                label = "回收速度 +15%",
+                tag = "钩爪",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = HookRetractSpeedPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+            new GrowthModelOption
+            {
+                id = "hook_throw_speed_up",
+                label = "抛钩力度 +10%",
+                tag = "钩爪",
+                type = GrappleType.None,
+                kind = GrowthModelOptionKind.CommonUpgrade,
+                value = HookThrowSpeedPerStack,
+                maxStacks = CommonMaxStacks,
+            },
+        };
+
         // ================= 查询 =================
+
+        /// <summary>通用项下标；找不到返回 -1。</summary>
+        public static int CommonIndexOf(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < CommonOptions.Length; i++)
+            {
+                if (CommonOptions[i].id == id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
 
         /// <summary>流派显示名（模型①三选一的按钮文案）。</summary>
         public static string StreamLabel(GrappleType type)
@@ -432,6 +645,11 @@ namespace Yujian.Prototype
 
                 case GrowthModelOptionKind.VampireCommon:
                     return $"【通用】{option.label}";
+
+                case GrowthModelOptionKind.CommonUpgrade:
+                    return string.IsNullOrEmpty(option.tag)
+                        ? $"【通用】{option.label}"
+                        : $"【{option.tag}】{option.label}";
 
                 default:
                     return option.label;

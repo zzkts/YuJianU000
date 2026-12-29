@@ -98,6 +98,30 @@ namespace Yujian.Tests
             Assert.Greater(area.positionCount, 2, "圆环应画出多个顶点");
         }
 
+        [Test]
+        public void Idle_DoesNotShowLandingCircle_OnlyWhileAiming()
+        {
+            // 2026-12-22：空闲时不显示预测圆（按住右键瞄准才显示）
+            net.Tick(0.016f);
+
+            LineRenderer area = GetLine("areaLine");
+
+            Assert.IsNotNull(area, "应存在落点圆环");
+            Assert.IsFalse(area.enabled, "没有按右键（空闲）时，海面上不应显示预测圆");
+
+            net.PressNet();
+            net.Tick(0.016f);
+            Assert.IsTrue(area.enabled, "按住右键（瞄准）时才显示预测圆");
+
+            net.CancelAim();
+            Assert.IsFalse(area.enabled, "退出瞄准后预测圆应立刻隐藏");
+
+            net.PressNet();
+            net.Tick(0.016f);
+            net.ReleaseNet();
+            Assert.IsFalse(area.enabled, "松开右键抛网后预测圆应隐藏");
+        }
+
         private int GetFlyingCount()
         {
             FieldInfo field = typeof(PrototypeBoatNet).GetField("flying",

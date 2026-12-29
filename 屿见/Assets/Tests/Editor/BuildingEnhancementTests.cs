@@ -476,5 +476,103 @@ namespace Yujian.Tests
                 Assert.That(nodes.ResolveOptions(nodes.Nodes[i]).Count, Is.EqualTo(2));
             }
         }
+
+        // ---------- x10 模式（2026-12-24） ----------
+
+        private BuildingUpgrade MakeUpgradeForTest(out PlayerCurrency currency)
+        {
+            GameObject managerHost = NewGameObject("x10管理器");
+            managerHost.SetActive(false);
+            BuildingManager manager = AddComponent<BuildingManager>(managerHost);
+
+            GameObject currencyHost = NewGameObject("x10货币");
+            currency = TestFactory.MakeCurrency(currencyHost, 100);
+
+            GameObject upgradeHost = NewGameObject("x10升级");
+            upgradeHost.SetActive(false);
+            BuildingUpgrade upgrade = AddComponent<BuildingUpgrade>(upgradeHost);
+            TestReflect.Set(upgrade, "buildingManager", manager);
+            TestReflect.Set(upgrade, "currency", currency);
+            upgradeHost.SetActive(true);
+            return upgrade;
+        }
+
+        [Test]
+        public void TenLevelsTarget_AddsTen_AndTryUpgradeBuysTenLevels()
+        {
+            BuildingUpgradeTable table = MakeUpgradeTable(null);
+            BuildingData data = MakeBuildingWith(table);
+            PlacedBuildingInfo info = MakeInfo(data, 1);
+            BuildingUpgrade upgrade = MakeUpgradeForTest(out PlayerCurrency currency);
+
+            Assert.That(upgrade.Select(info.gameObject), Is.True);
+
+            Assert.That(upgrade.GetTargetLevel(BuildingUpgradeMode.TenLevels), Is.EqualTo(11),
+                "x10：当前 1 级 → 目标 11 级");
+            Assert.That(upgrade.GetAffordableLevelCount(BuildingUpgradeMode.TenLevels), Is.EqualTo(10),
+                "钱够时一次可升 10 级");
+
+            int cost = table.GetTotalCost(1, 11);
+
+            Assert.That(upgrade.TryUpgrade(BuildingUpgradeMode.TenLevels, out string message), Is.True);
+            Assert.That(info.Level, Is.EqualTo(11), "点一次直接升 10 级");
+            Assert.That(currency.CurrentMoney, Is.EqualTo(100 - cost));
+            Assert.That(message, Does.Contain("+10"));
+
+            // 接近上限时只升到满级，不越界
+            PlacedBuildingInfo nearTop = MakeInfo(data, 45);
+            Assert.That(upgrade.Select(nearTop.gameObject), Is.True);
+            currency.AddMoney(10000);
+            Assert.That(upgrade.GetTargetLevel(BuildingUpgradeMode.TenLevels), Is.EqualTo(50));
+            Assert.That(upgrade.TryUpgrade(BuildingUpgradeMode.TenLevels, out string capped), Is.True);
+            Assert.That(nearTop.Level, Is.EqualTo(50), "45 + 10 封顶到 50");
+            Assert.That(capped, Does.Contain("+5"));
+        }
+
+        [Test]
+        public void TenLevels_StopsAtNextEnhancementNode()
+        {
+            BuildingEnhancementNodeTable nodeTable = MakeTable(
+                new[]
+                {
+                    MakeOption("Opt_15", "甲", BuildingEnhancementScope.Individual,
+                        BuildingEnhancementStat.BuildingDamage, 0.1f),
+                },
+                new[] { MakeNode("Node_15", 15, "Opt_15") });
+
+            BuildingUpgradeTable upgradeTable = MakeUpgradeTable(nodeTable);
+            BuildingData data = MakeBuildingWith(upgradeTable);
+            PlacedBuildingInfo info = MakeInfo(data, 12);
+            BuildingUpgrade upgrade = MakeUpgradeForTest(out PlayerCurrency currency);
+
+            Assert.That(upgrade.Select(info.gameObject), Is.True);
+
+            Assert.That(upgrade.GetTargetLevel(BuildingUpgradeMode.TenLevels), Is.EqualTo(15),
+                "12 + 10 途中遇到 15 级节点 → 目标停在 15");
+
+            Assert.That(upgrade.TryUpgrade(BuildingUpgradeMode.TenLevels, out string message), Is.True);
+            Assert.That(info.Level, Is.EqualTo(15), "只升到节点等级就停下");
+            Assert.That(upgrade.HasPendingNode, Is.True, "到节点必须等玩家选强化");
+            Assert.That(message, Does.Contain("强化节点"));
+            Assert.That(currency.CurrentMoney, Is.EqualTo(100 - upgradeTable.GetTotalCost(12, 15)));
+        }
+
+        [Test]
+        public void ModeToggle_Cycles_x1_TenLevels_Max()
+        {
+            GameObject host = NewGameObject("切换按钮");
+            BuildingUpgradeModeToggle toggle = AddComponent<BuildingUpgradeModeToggle>(host);
+
+            Assert.That(toggle.Mode, Is.EqualTo(BuildingUpgradeMode.OneLevel));
+
+            toggle.Cycle();
+            Assert.That(toggle.Mode, Is.EqualTo(BuildingUpgradeMode.TenLevels), "x1 → x10");
+
+            toggle.Cycle();
+            Assert.That(toggle.Mode, Is.EqualTo(BuildingUpgradeMode.MaxToInterval), "x10 → Max");
+
+            toggle.Cycle();
+            Assert.That(toggle.Mode, Is.EqualTo(BuildingUpgradeMode.OneLevel), "Max → x1 回到起点");
+        }
     }
 }

@@ -1,0 +1,29 @@
+{
+  "kind": "bgm",
+  "name": "C1_percussion",
+  "sampleRate": 44100,
+  "seed": 20260927,
+  "style": "menu",
+  "mood": "happy",
+  "tempo": 108,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "bars": 18,
+  "timeSignature": [
+    4,
+    4
+  ],
+  "loop": true,
+  "density": 0.3,
+  "reverb": 0.16,
+  "swing": 0.0,
+  "saturation": 1.0,
+  "motif": [
+    "D4"
+  ],
+  "properties": {
+    "sampleType": "combat_style_candidate",
+    "styleCode": "C1_percussion",
+    "note": "无旋律墙，复合打击 + 低频脉冲；新增 .25 拍空隙的明亮木质敲击（wood_bright），与 wood_click 左右呼应；手鼓/木箱为合成近似"
+  }
+}

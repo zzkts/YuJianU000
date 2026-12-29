@@ -1,0 +1,34 @@
+{
+  "kind": "bgm",
+  "name": "D1_pop",
+  "sampleRate": 44100,
+  "seed": 20260927,
+  "style": "puzzle",
+  "mood": "happy",
+  "tempo": 114,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "bars": 19,
+  "timeSignature": [
+    4,
+    4
+  ],
+  "loop": true,
+  "density": 0.48,
+  "reverb": 0.26,
+  "swing": 0.0,
+  "saturation": 1.0,
+  "motif": [
+    "D4",
+    "E4",
+    "F#4",
+    "A4",
+    "F#4",
+    "E4"
+  ],
+  "properties": {
+    "sampleType": "combat_style_candidate",
+    "styleCode": "D1_pop",
+    "note": "与 v7 同 D 五声钩子 + 轻流行鼓，衔接最顺"
+  }
+}

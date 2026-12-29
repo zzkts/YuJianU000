@@ -277,4 +277,17 @@ namespace Yujian.Core.Events
     public readonly struct LoadCompleted
     {
     }
+
+    /// <summary>建筑遗址修复完成（含读档恢复）。BuildingId 对应 BuildingRepairDefinition.buildingId。</summary>
+    public readonly struct BuildingRepairCompleted
+    {
+        public readonly string BuildingId;
+        public readonly string DisplayName;
+
+        public BuildingRepairCompleted(string buildingId, string displayName)
+        {
+            BuildingId = buildingId;
+            DisplayName = displayName;
+        }
+    }
 }

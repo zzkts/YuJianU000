@@ -6,8 +6,12 @@ namespace Yujian.Audio
 {
     /// <summary>
     /// 岛屿氛围 BGM 播放器（2026-12-21）：闽南五声 + 海岛意象的 40 秒无缝循环曲。
-    /// 素材 v4（质感版）：在 v3 基础上加合唱厚度、垫底声部力度呼吸、立体声场宽，
-    /// 重心 2556Hz / RMS -16.1dBFS / 峰值 -4.0dBFS / 接缝 0.126，体检全通过。v3 保留作备份。
+    /// 素材 v7（递进钩子版·中段加厚）：8 声部闭环拱形递进——前 6 小节逐层加入、
+    /// 后 6 小节逐层退出（声部数 4→8→4，首尾集合一致保证无缝），能量拱形 4.49dB
+    /// （v6 为 3.05dB，本轮把 mid 低频声部 gain 0.210→0.280 加厚中段）；
+    /// 固定钩子动机 D4-E4-F#4-A4（复现 3 次、级进为主、最高只到 B4）。
+    /// 重心 2284Hz / RMS -17.94dBFS / 峰值 -4.0dBFS / 接缝 0.311，体检全通过。
+    /// v6（递进钩子版）/v5（留白版）/v4（质感版）/v3 保留作备份。
     ///
     /// **零配置**：进 Play 模式自建常驻对象（层级里叫「IslandBgm (Auto)」），
     /// 从 Resources/Audio/BGM/ 自动加载素材，不需要拖引用、不需要改 AudioCatalog、不需要改场景。
@@ -31,7 +35,7 @@ namespace Yujian.Audio
     [AddComponentMenu("屿见/音频/岛屿氛围BGM播放器")]
     public class IslandBgmPlayer : MonoBehaviour
     {
-        private const string ResourcePath = "Audio/BGM/yujian_island_bgm_v4";
+        private const string ResourcePath = "Audio/BGM/yujian_island_bgm_v7";
         private const string AutoObjectName = "IslandBgm (Auto)";
 
         [Header("播放")]
@@ -53,6 +57,12 @@ namespace Yujian.Audio
         private float target;
 
         public static IslandBgmPlayer Instance => instance;
+
+        /// <summary>当前循环播放到的采样位置，供叠加层（风琴）做相位对齐；未起播时为 0。</summary>
+        public int CurrentTimeSamples => source != null ? source.timeSamples : 0;
+
+        /// <summary>当前区域淡入淡出混合值（0~1），供叠加层同步跟随区域。</summary>
+        public float CurrentBlend => blend;
 
         // ---------------- 自举 ----------------
 

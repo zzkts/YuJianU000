@@ -2787,6 +2787,8 @@ MonoBehaviour:
   maxLabel: Max
   oneLevelTooltip: "x1\u2014\u2014\u6BCF\u6B21\u5347\u4E00\u7EA7"
   maxTooltip: "Max\u2014\u2014\u5347\u7EA7\u5230\u7B49\u7EA7\u95F4\u9694"
+  tenLevelsLabel: x10
+  tenLevelsTooltip: "x10\u2014\u2014\u6BCF\u6B21\u5347 10 \u7EA7"
   tooltipCursorOffset: {x: 18, y: 0}
 --- !u!1 &286864328
 GameObject:

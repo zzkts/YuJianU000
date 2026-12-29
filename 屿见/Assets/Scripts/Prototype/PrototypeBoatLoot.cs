@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Yujian.Codex;
 
 namespace Yujian.Prototype
 {
@@ -32,7 +33,12 @@ namespace Yujian.Prototype
         [Tooltip("满载后靠近垃圾时「已满」提示的最短间隔（秒），防止每帧刷屏")]
         [SerializeField, Min(0f)] private float fullNoticeInterval = 1.5f;
 
+        [Header("聚合体随机掉落：特殊道具（2026-12-24）")]
+        [Tooltip("击碎聚合体时掉落一个特殊道具的概率 [PLACEHOLDER]。本趟已拥有该道具后不再掉")]
+        [SerializeField, Range(0f, 1f)] private float relicDropChance = 0.15f;
+
         private readonly List<PrototypeBoatTrash> loose = new List<PrototypeBoatTrash>();
+        private readonly List<PrototypeBoatRelicPickup> relics = new List<PrototypeBoatRelicPickup>();
         private PrototypeBoatHud hud;
         private PrototypeGrappleLoadout loadout;
         private float waterLevel = -1.4f;
@@ -54,6 +60,15 @@ namespace Yujian.Prototype
                 }
             }
 
+            for (int i = 0; i < relics.Count; i++)
+            {
+                if (relics[i] != null)
+                {
+                    Destroy(relics[i].gameObject);
+                }
+            }
+
+            relics.Clear();
             loose.Clear();
             Collected = 0;
             lastFullNoticeTime = -999f;
@@ -105,6 +120,9 @@ namespace Yujian.Prototype
         /// </summary>
         public void SpawnForEnemy(Vector3 position)
         {
+            // 2026-12-24：先掷一次特殊道具掉落（和垃圾块数独立）
+            TrySpawnRelic(position);
+
             // 2026-12-19：模型② 通用强化「击碎多掉 1 块垃圾/层」也加在这里（非模型②时为 0）
             int count = lootPerEnemy
                         + (loadout != null ? loadout.GetLootBonus() : 0)
@@ -139,13 +157,115 @@ namespace Yujian.Prototype
 
                 if (pieceCollider != null)
                 {
-                    Destroy(pieceCollider);
+                    if (Application.isPlaying)
+                    {
+                        Destroy(pieceCollider);
+                    }
+                    else
+                    {
+                        DestroyImmediate(pieceCollider);
+                    }
                 }
 
                 loose.Add(pieceObject.AddComponent<PrototypeBoatTrash>());
             }
 
             Trim();
+        }
+
+        /// <summary>
+        /// 掷一次「特殊道具」掉落：按 relicDropChance 掉一个拾取物；本趟已经拥有该道具就不再掉。
+        /// 位置在聚合体原位置附近、浮在水面略高处。 [PLACEHOLDER]
+        /// </summary>
+        private void TrySpawnRelic(Vector3 position)
+        {
+            if (relicDropChance <= 0f)
+            {
+                return;
+            }
+
+            if (PrototypeBoatRelicBuffs.HasStillTide)
+            {
+                return;
+            }
+
+            if (Random.value > relicDropChance)
+            {
+                return;
+            }
+
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float radius = 1.2f * Mathf.Sqrt(Random.value);
+
+            Vector3 point = position + new Vector3(
+                Mathf.Cos(angle) * radius,
+                0f,
+                Mathf.Sin(angle) * radius);
+
+            point.y = waterLevel + 0.55f;
+
+            GameObject relicObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            relicObject.name = "BoatRelic";
+            relicObject.transform.SetParent(transform, false);
+            relicObject.transform.position = point;
+            relicObject.transform.localScale = Vector3.one * 0.5f;
+
+            Collider relicCollider = relicObject.GetComponent<Collider>();
+
+            if (relicCollider != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(relicCollider);
+                }
+                else
+                {
+                    DestroyImmediate(relicCollider);
+                }
+            }
+
+            PrototypeBoatRelicPickup pickup = relicObject.AddComponent<PrototypeBoatRelicPickup>();
+            pickup.Configure(PrototypeBoatRelicCatalog.StillTideId);
+            relics.Add(pickup);
+        }
+
+        /// <summary>
+        /// 收走一个特殊道具：获得本趟增益、解锁图鉴、HUD 提示。
+        /// </summary>
+        private void CollectRelic(PrototypeBoatRelicPickup relic)
+        {
+            if (relic == null)
+            {
+                return;
+            }
+
+            string id = relic.Collect();
+
+            if (string.IsNullOrEmpty(id))
+            {
+                return;
+            }
+
+            if (id == PrototypeBoatRelicCatalog.StillTideId)
+            {
+                PrototypeBoatRelicBuffs.GrantStillTide();
+            }
+
+            CodexCollection collection = CodexCollection.Instance;
+
+            if (collection != null)
+            {
+                collection.Unlock(id);
+            }
+
+            // 2026-12-26：右侧「本趟拾取」图标栏——已解锁过的物品再次拾取也要记（Unlock 第二次返回 false 不记）
+            CodexRunPickups.Record(id);
+
+            if (hud != null)
+            {
+                hud.FlashWarning($"拾到「{PrototypeBoatRelicCatalog.DisplayNameOf(id)}」：" +
+                                 $"{PrototypeBoatRelicCatalog.EffectTextOf(id)}（本趟有效）");
+            }
         }
 
         /// <summary>场上太多就清最老的，防止玩家只杀不收把海面铺满。</summary>
@@ -166,12 +286,14 @@ namespace Yujian.Prototype
         /// <summary>开船压过去就收。收走的从列表里摘掉，已销毁的一并清掉。</summary>
         public void CollectNearby(Vector3 boatPosition)
         {
-            if (loose.Count == 0)
+            if (loose.Count == 0 && relics.Count == 0)
             {
                 return;
             }
 
-            float radiusSquared = pickupRadius * pickupRadius;
+            // 2026-12-22 通用项「拾取范围 +0.5m/层」
+            float radius = pickupRadius + PrototypeGrowthModelFlow.PickupRangeBonus;
+            float radiusSquared = radius * radius;
 
             for (int i = loose.Count - 1; i >= 0; i--)
             {
@@ -195,6 +317,29 @@ namespace Yujian.Prototype
                 {
                     loose.RemoveAt(i);
                 }
+            }
+
+            // 2026-12-24：特殊道具同样按「船开近就收」判定（不吃载重，所以放在满载判断之外）
+            for (int i = relics.Count - 1; i >= 0; i--)
+            {
+                PrototypeBoatRelicPickup relic = relics[i];
+
+                if (relic == null || relic.IsCollected)
+                {
+                    relics.RemoveAt(i);
+                    continue;
+                }
+
+                Vector3 offset = relic.transform.position - boatPosition;
+                offset.y = 0f;
+
+                if (offset.sqrMagnitude > radiusSquared)
+                {
+                    continue;
+                }
+
+                CollectRelic(relic);
+                relics.RemoveAt(i);
             }
         }
 
@@ -266,7 +411,12 @@ namespace Yujian.Prototype
             int min = Mathf.Max(1, unitsPerPieceMin);
             int max = Mathf.Max(min, unitsPerPieceMax);
 
-            int units = Random.Range(min, max + 1);
+            int baseUnits = Random.Range(min, max + 1);
+
+            // 2026-12-22：局内成长「拾取垃圾量 +5%/层」——按块折算出的垃圾数值同比例提高
+            // （讨海等级进度、结算、载重计数都吃这个数）
+            int units = Mathf.Max(1, Mathf.RoundToInt(
+                baseUnits * (1f + PrototypeGrowthModelFlow.GarbagePickupBonus)));
             int remaining = capacity - Collected;
 
             // 最后一块装不下全部时只装到满载为止（不会超过载重上限）

@@ -1,0 +1,33 @@
+{
+  "kind": "bgm",
+  "name": "B1_synth_arp",
+  "sampleRate": 44100,
+  "seed": 20260927,
+  "style": "battle",
+  "mood": "happy",
+  "tempo": 120,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "bars": 20,
+  "timeSignature": [
+    4,
+    4
+  ],
+  "loop": true,
+  "density": 0.66,
+  "reverb": 0.18,
+  "swing": 0.0,
+  "saturation": 1.0,
+  "motif": [
+    "D4",
+    "A4",
+    "F#4",
+    "E4",
+    "A4"
+  ],
+  "properties": {
+    "sampleType": "combat_style_candidate",
+    "styleCode": "B1_synth_arp",
+    "note": "十六分合成 pluck 低通 2800Hz + 四拍底鼓，推进感最强"
+  }
+}

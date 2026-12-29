@@ -1,0 +1,327 @@
+{
+  "version": "v6",
+  "spec": {
+    "kind": "bgm",
+    "name": "yujian_island_bgm_v6",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": "ambient",
+    "mood": "calm",
+    "tempo": 72,
+    "key": "D",
+    "scale": "majorPentatonic",
+    "bars": 12,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": true,
+    "density": 0.42,
+    "reverb": 0.34,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": [
+      "D4",
+      "E4",
+      "F#4",
+      "A4",
+      "F#4",
+      "E4"
+    ],
+    "properties": {
+      "version": "v6",
+      "arrangement": "closed-loop gradient (4→8→4 voices) + fixed hook melody"
+    }
+  },
+  "inheritedFromV4": {
+    "sineWarmDetuneCents": 4,
+    "velHumanize": 0.055,
+    "velNotesChanged": 120,
+    "stereoWidth": 1.18,
+    "finalPeakDbfs": -4.0
+  },
+  "gradient": {
+    "ranges": {
+      "low": [
+        0,
+        12
+      ],
+      "sub": [
+        0,
+        12
+      ],
+      "pad": [
+        0,
+        12
+      ],
+      "lead": [
+        0,
+        12
+      ],
+      "pad2": [
+        1,
+        11
+      ],
+      "arp": [
+        2,
+        10
+      ],
+      "mid": [
+        3,
+        9
+      ],
+      "counter": [
+        4,
+        8
+      ]
+    },
+    "voicesPerBar": {
+      "0": 4,
+      "1": 5,
+      "2": 6,
+      "3": 7,
+      "4": 8,
+      "5": 8,
+      "6": 8,
+      "7": 8,
+      "8": 7,
+      "9": 6,
+      "10": 5,
+      "11": 4
+    },
+    "rolesPerBar": {
+      "0": [
+        "lead",
+        "low",
+        "pad",
+        "sub"
+      ],
+      "1": [
+        "lead",
+        "low",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "2": [
+        "arp",
+        "lead",
+        "low",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "3": [
+        "arp",
+        "lead",
+        "low",
+        "mid",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "4": [
+        "arp",
+        "counter",
+        "lead",
+        "low",
+        "mid",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "5": [
+        "arp",
+        "counter",
+        "lead",
+        "low",
+        "mid",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "6": [
+        "arp",
+        "counter",
+        "lead",
+        "low",
+        "mid",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "7": [
+        "arp",
+        "counter",
+        "lead",
+        "low",
+        "mid",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "8": [
+        "arp",
+        "lead",
+        "low",
+        "mid",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "9": [
+        "arp",
+        "lead",
+        "low",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "10": [
+        "lead",
+        "low",
+        "pad",
+        "pad2",
+        "sub"
+      ],
+      "11": [
+        "lead",
+        "low",
+        "pad",
+        "sub"
+      ]
+    },
+    "firstEqualsLast": true
+  },
+  "hookMelody": {
+    "motif": "D4-E4-F#4-A4 (向上生长)",
+    "fullRestatements": 2,
+    "compressedRestatements": 1,
+    "maxPitch": "B4 (71)",
+    "minPitch": "D4 (62)",
+    "leadNotes": 24
+  },
+  "music": {
+    "style": "ambient",
+    "mood": "calm",
+    "key": "D",
+    "scale": "majorPentatonic",
+    "keyDescription": "D majorPentatonic（干净、无冲突）",
+    "tempo": 72,
+    "bars": 12,
+    "timeSignature": "4/4",
+    "durationSeconds": 40.0,
+    "progression": [
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A"
+    ],
+    "instruments": [
+      "triangle_bass",
+      "sine_soft",
+      "sine_warm",
+      "sine_warm",
+      "organ",
+      "harp_pluck",
+      "harp_pluck",
+      "marimba_fm"
+    ],
+    "noteCount": 216,
+    "swing": 0.0,
+    "drumHits": 0,
+    "anticipationNotes": 11,
+    "seventhVoices": 12
+  },
+  "render": {
+    "samples": 1764000,
+    "sampleRate": 44100,
+    "loopStart": 0,
+    "loopEnd": 1764000,
+    "loop": true,
+    "appliedGain": 1.118665,
+    "notesRendered": 216,
+    "stats": {
+      "peak": 0.891251,
+      "peakDbfs": -1.0,
+      "rms": 0.189745,
+      "rmsDbfs": -14.437,
+      "crestFactorDb": 13.437,
+      "dcOffset": -2.79e-06,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "verdicts": [
+      "通过"
+    ],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\BGM\\yujian_island_bgm_v6\\yujian_island_bgm_v6.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 1764000,
+      "durationSeconds": 40.0,
+      "dataBytes": 7056000,
+      "fileBytes": 7056112,
+      "loop": {
+        "start": 0,
+        "end": 1764000
+      },
+      "hasSmplChunk": true,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.63092,
+      "peakDbfs": -4.001,
+      "rms": 0.134027,
+      "rmsDbfs": -17.456,
+      "crestFactorDb": 13.46,
+      "dcOffset": -1.71e-06,
+      "clippedSamples": 0,
+      "silentRatio": 0.003,
+      "dominantFrequencyHz": 86.13,
+      "dominantMagnitude": 0.06614,
+      "spectralCentroidHz": 2383.3,
+      "loopRangeValid": true,
+      "loopSeamJump": 0.010315,
+      "loopSeamJumpDbfs": -39.73,
+      "loopSeamJumpRatio": 0.01635,
+      "adjacentDiffP999": 0.029326,
+      "loopSeamSpike": 0.352,
+      "expectedDurationSeconds": 40.0,
+      "durationDeltaSeconds": 0.0,
+      "verdict": [
+        "通过"
+      ],
+      "reason": []
+    }
+  },
+  "scoreCheck": {
+    "padFirstBarStarts": [
+      0.0,
+      0.22,
+      0.44
+    ],
+    "midFirstBarStarts": [
+      0.0,
+      0.22,
+      0.44
+    ]
+  },
+  "files": [
+    "yujian_island_bgm_v6.wav",
+    "yujian_island_bgm_v6.spec.json",
+    "yujian_island_bgm_v6.mid",
+    "yujian_island_bgm_v6.preview.png"
+  ]
+}

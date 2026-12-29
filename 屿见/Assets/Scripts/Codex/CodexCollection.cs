@@ -96,6 +96,8 @@ namespace Yujian.Codex
             Debug.Log($"[CodexCollection] 解锁图鉴物品「{entry.displayName}」（{id}），" +
                       $"已收集 {unlockedIds.Count} 件。", this);
 
+            // 2026-12-26：在出海战斗里解锁的图鉴物品，同步记进「本趟拾取」（右侧图标栏用）
+            CodexRunPickups.Record(id);
             OnEntryUnlocked?.Invoke(entry);
             return true;
         }

@@ -134,6 +134,16 @@ namespace Yujian.Codex
                     effectText = "占位：后续解锁可建造建筑。",
                     iconColor = new Color(0.62f, 0.80f, 0.95f, 1f),
                 },
+                new CodexEntry
+                {
+                    // 2026-12-24：出海战斗「聚合体随机掉落」第一件特殊道具（id 与 PrototypeBoatRelicCatalog.StillTideId 一致）
+                    id = "relic_still_tide",
+                    displayName = "定潮木牌",
+                    category = CodexCategory.Relic,
+                    description = "从聚合体碎块里掉出来的一块旧木牌，刻着镇潮的纹路。船停稳不摇时，钩爪沉得像锚。",
+                    effectText = "停船（不按方向键）时，造成的伤害 +100%（本趟出海有效）。",
+                    iconColor = new Color(0.35f, 0.86f, 0.82f, 1f),
+                },
             };
 
             return catalog;

@@ -1,0 +1,32 @@
+{
+  "kind": "bgm",
+  "name": "A5_lofi",
+  "sampleRate": 44100,
+  "seed": 20260927,
+  "style": "menu",
+  "mood": "happy",
+  "tempo": 84,
+  "key": "D",
+  "scale": "majorPentatonic",
+  "bars": 14,
+  "timeSignature": [
+    4,
+    4
+  ],
+  "loop": true,
+  "density": 0.34,
+  "reverb": 0.24,
+  "swing": 0.08,
+  "saturation": 1.0,
+  "motif": [
+    "D4",
+    "F#4",
+    "A4",
+    "E4"
+  ],
+  "properties": {
+    "sampleType": "combat_style_candidate",
+    "styleCode": "A5_lofi",
+    "note": "去底噪、去颗粒；仅保留软鼓 + 电钢 + 松弛切分，84BPM"
+  }
+}

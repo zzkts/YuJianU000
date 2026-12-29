@@ -732,7 +732,9 @@ namespace Yujian.Prototype
 
             Vector3 position = hookHead.transform.position;
             Vector3 toMuzzle = Muzzle() - position;
-            float step = hookRetractSpeed * deltaTime;
+
+            // 2026-12-22 通用项「回收速度 +15%/层」
+            float step = hookRetractSpeed * (1f + PrototypeGrowthModelFlow.HookRetractSpeedBonus) * deltaTime;
 
             if (toMuzzle.magnitude <= step)
             {
@@ -1223,9 +1225,14 @@ namespace Yujian.Prototype
             // 2026-12-19 模型①：攻击流「每圈伤害 +20%/层」（加法进括号，和上面两条线并排）
             float modelBonus = PrototypeGrowthModelFlow.StrikeRevolutionBonus;
 
+            // 2026-12-22 通用项「每圈伤害 +15%/层」（加法进括号，与其余每圈加成并排）
+            float commonBonus = PrototypeGrowthModelFlow.HookRevDamageBonus;
+
             // 2026-12-21 攻击流基础效果：所有伤害 +50%（每圈伤害同样乘 1.5）
-            float damage = damagePerRevolution * (1f + loadoutBonus + growthBonus + modelBonus)
-                           * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus);
+            // 2026-12-24 特殊道具「定潮木牌」：停船时造成的伤害 +100%
+            float damage = damagePerRevolution * (1f + loadoutBonus + growthBonus + modelBonus + commonBonus)
+                           * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus)
+                           * PrototypeBoatRelicBuffs.DamageMultiplier;
             int finalDamage = Mathf.RoundToInt(damage);
 
             // 所有咬住的目标各吃一次（主目标 + 附加钩爪的目标，已去重）
@@ -1443,7 +1450,9 @@ namespace Yujian.Prototype
             // 耐力在敌人身上：拉锯期间由敌人自己掉，掉光即脱钩
             // 出海成长「钩住时间 +20%」= 衰减速度按 StaminaDecayScale 放慢，钩得更久
             // 2026-12-19 模型① 震动流「缠紧」= 再乘 GripDecayScale（×0.85/层）
+            // 2026-12-22 通用项「钩住时间 +20%/层」= 衰减 × 1/(1+加成)
             target.DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale
+                                * PrototypeGrowthModelFlow.HookHoldDecayScale
                                 * PrototypeGrowthModelFlow.GripDecayScale);
 
             if (target.Stamina01 <= 0f)
@@ -1462,8 +1471,10 @@ namespace Yujian.Prototype
                 // 2026-12-19 模型① 震动流：震伤 +25%/层（加法）；震频 tick 间隔 ×0.85/层（乘法）
                 // 2026-12-21：选震动流基础 +25% tick（含在 ShockTickDamageScale 里）；
                 // 若锁的是攻击流而另槽带着震动型，同样吃「所有伤害 +50%」
+                // 2026-12-24 特殊道具「定潮木牌」：停船时持续伤害同样 +100%
                 float tickDamage = loadout.GetShockTickDamage() * PrototypeGrowthModelFlow.ShockTickDamageScale
-                                   * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus);
+                                   * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus)
+                                   * PrototypeBoatRelicBuffs.DamageMultiplier;
 
                 if (tickDamage > 0f)
                 {
@@ -1610,7 +1621,9 @@ namespace Yujian.Prototype
 
             // 2026-12-21 模型① 攻击流：选中流派即生效的「所有伤害 +50%」
             // （钩住命中 / 附加钩爪命中走这里；重击也拿这个当基础伤害。未锁攻击流时为 0）
-            return damage * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus);
+            // 2026-12-22 通用项「钩爪伤害 +10%/层」也乘在这里
+            return damage * (1f + PrototypeGrowthModelFlow.StrikeDamageBonus)
+                          * (1f + PrototypeGrowthModelFlow.HookDamageBonus);
         }
 
         /// <summary>
@@ -1663,14 +1676,18 @@ namespace Yujian.Prototype
                 PlayCrit();
             }
 
-            return PrototypeGrappleDamage.WithCrit(EffectiveHookDamage(), isCrit, critMultiplier);
+            // 2026-12-24 特殊道具「定潮木牌」：停船时造成的伤害 +100%（含暴击后的最终值）
+            return PrototypeGrappleDamage.WithCrit(EffectiveHookDamage(), isCrit, critMultiplier)
+                   * PrototypeBoatRelicBuffs.DamageMultiplier;
         }
 
         /// <summary>强化后的抛出力度。弹道预览要用同一个值，否则预览和实弹不一致。</summary>
         private float EffectiveHookSpeed()
         {
             float multiplier = loadout != null ? loadout.GetThrowSpeedMultiplier() : 1f;
-            return hookSpeed * multiplier;
+
+            // 2026-12-22 通用项「抛钩力度 +10%/层」：预览与实弹一起缩放
+            return hookSpeed * multiplier * (1f + PrototypeGrowthModelFlow.HookThrowSpeedBonus);
         }
 
         // ---------------- 附加钩爪 ----------------
@@ -1687,6 +1704,7 @@ namespace Yujian.Prototype
                 if (decaying[i] != target)
                 {
                     decaying[i].DecayStamina(deltaTime * PrototypeGrowthModifiers.StaminaDecayScale
+                                             * PrototypeGrowthModelFlow.HookHoldDecayScale
                                              * PrototypeGrowthModelFlow.GripDecayScale);
                 }
             }
@@ -1723,7 +1741,8 @@ namespace Yujian.Prototype
 
                             // 2026-12-21：模型② 自动震动型 tick 同样弹伤害数字（锚在该钩爪的咬住点）
                             float shockTick = PrototypeGrowthModelCatalog.VampireShockTickBase
-                                              * PrototypeGrowthModelFlow.GetVampireWeaponDamageMultiplier(GrappleType.Shock);
+                                              * PrototypeGrowthModelFlow.GetVampireWeaponDamageMultiplier(GrappleType.Shock)
+                                              * PrototypeBoatRelicBuffs.DamageMultiplier;
                             Vector3 shockAnchor = hook.Anchor != Vector3.zero
                                 ? hook.Anchor
                                 : hook.Target.transform.position + Vector3.up;
@@ -1805,7 +1824,9 @@ namespace Yujian.Prototype
         {
             Vector3 position = hook.Head.transform.position;
             Vector3 toMuzzle = Muzzle() - position;
-            float step = hookRetractSpeed * deltaTime;
+
+            // 2026-12-22 通用项「回收速度 +15%/层」
+            float step = hookRetractSpeed * (1f + PrototypeGrowthModelFlow.HookRetractSpeedBonus) * deltaTime;
 
             if (toMuzzle.magnitude <= step)
             {
@@ -2012,7 +2033,8 @@ namespace Yujian.Prototype
                 critMultiplier + PrototypeGrowthModelFlow.StrikeCritBonus,
                 loadout,
                 enemy.MaxHealth,
-                EffectiveSplitSmashPercent());
+                EffectiveSplitSmashPercent())
+                * PrototypeBoatRelicBuffs.DamageMultiplier;
 
             enemy.TakeDamage(damage);
             PlayGaugeFull();
@@ -2044,7 +2066,8 @@ namespace Yujian.Prototype
                 critMultiplier + PrototypeGrowthModelFlow.StrikeCritBonus,
                 loadout,
                 target != null ? target.MaxHealth : 0f,
-                EffectiveSplitSmashPercent());
+                EffectiveSplitSmashPercent())
+                * PrototypeBoatRelicBuffs.DamageMultiplier;
 
             // 先算「会不会打死」再扣血：扣完血就查不到了
             bool lethal = target != null && damage >= target.CurrentHealth;

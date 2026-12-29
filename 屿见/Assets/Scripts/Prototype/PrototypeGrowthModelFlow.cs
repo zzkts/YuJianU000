@@ -29,6 +29,9 @@ namespace Yujian.Prototype
 
         private static readonly int[] arrowStacks = new int[PrototypeGrowthModelCatalog.ArrowRowOptionCount];
         private static readonly int[] vampireStacks = new int[PrototypeGrowthModelCatalog.VampireOptionCount];
+
+        // 2026-12-22：船体通用强化层数（两模型共用，回岛清零）
+        private static readonly int[] commonStacks = new int[PrototypeGrowthModelCatalog.CommonOptionCount];
         private static readonly float[] weaponCooldownTimers = new float[3];
 
         private static bool runActive;
@@ -91,7 +94,10 @@ namespace Yujian.Prototype
             PrototypeGrowthModel component = UnityEngine.Object.FindFirstObjectByType<PrototypeGrowthModel>(
                 FindObjectsInactive.Include);
 
-            return component != null ? component.CurrentModel : PrototypeGrowthModel.Model.Off;
+            // 2026-12-22：箭箭剑式（ArrowRow）已定为当前采用的局内成长 —— 没有开关物体时默认就是它；
+            // 要回退到旧流程，在场景里放一个 currentModel = Off 的 PrototypeGrowthModel
+            // （编辑器菜单「屿见/出海成长/回退：关闭局内成长」一键生成）。
+            return component != null ? component.CurrentModel : PrototypeGrowthModel.Model.ArrowRow;
         }
 
         /// <summary>出海开始（由 PrototypeGrowthFlow.OnRunStarted 在模型非 Off 时调用）。</summary>
@@ -183,6 +189,11 @@ namespace Yujian.Prototype
             for (int i = 0; i < vampireStacks.Length; i++)
             {
                 vampireStacks[i] = 0;
+            }
+
+            for (int i = 0; i < commonStacks.Length; i++)
+            {
+                commonStacks[i] = 0;
             }
 
             for (int i = 0; i < weaponCooldownTimers.Length; i++)
@@ -373,6 +384,71 @@ namespace Yujian.Prototype
                         return true;
                     }
                 }
+
+                // 船体通用强化也属于模型② 的池子
+                if (HasAvailableCommonOption())
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>通用强化里还有没有没叠满、且未被当前流派剔除的（两模型共用）。</summary>
+        private static bool HasAvailableCommonOption()
+        {
+            for (int i = 0; i < commonStacks.Length; i++)
+            {
+                if (commonStacks[i] < PrototypeGrowthModelCatalog.CommonOptions[i].maxStacks
+                    && !IsCommonExcludedForLockedStream(i))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>把还没叠满的通用选项追加进候选池（模型① 锁定流派时剔除与专属重复的项）。</summary>
+        private static void AppendAvailableCommonOptions(List<GrowthModelOption> pool)
+        {
+            for (int i = 0; i < PrototypeGrowthModelCatalog.CommonOptions.Length; i++)
+            {
+                GrowthModelOption option = PrototypeGrowthModelCatalog.CommonOptions[i];
+
+                if (commonStacks[i] < option.maxStacks && !IsCommonExcludedForLockedStream(i))
+                {
+                    pool.Add(option);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 模型① 锁定流派时，与流派专属撞属性的通用项要剔除，避免三选一里出现两条同义选项：
+        ///   · 攻击流：剔除「每圈伤害 +15%」（专属「每圈伤害 +20%」已覆盖）；
+        ///   · 震动流：剔除「钩住时间 +20%」（专属「缠紧：耐力衰减 ×0.85」已覆盖）。
+        /// 模型② / 未锁流派返回 false。
+        /// </summary>
+        private static bool IsCommonExcludedForLockedStream(int commonIndex)
+        {
+            if (!runActive
+                || PrototypeGrowthModel.ActiveModel != PrototypeGrowthModel.Model.ArrowRow
+                || !hasLockedStream)
+            {
+                return false;
+            }
+
+            if (lockedStream == GrappleType.Strike
+                && commonIndex == PrototypeGrowthModelCatalog.CommonHookRevDamage)
+            {
+                return true;
+            }
+
+            if (lockedStream == GrappleType.Shock
+                && commonIndex == PrototypeGrowthModelCatalog.CommonHookHold)
+            {
+                return true;
             }
 
             return false;
@@ -500,14 +576,14 @@ namespace Yujian.Prototype
                     float interval = PrototypeGrappleLoadout.ShockTickIntervalAt(lv);
                     return $"钩住并维持在累计槽内时，每 {interval:0.00} 秒造成 {tick:0.#} 点持续伤害" +
                            $"（选中流派额外 +{baseBonusPercent:0}%，不消耗累计槽，脱钩即停）；" +
-                           "后续可强化 震伤 / 震频 / 缠紧。";
+                           "后续可强化 震伤 / 震频 / 缠紧，也可强化通用（船体 / 渔网 / 钩爪）。";
                 }
 
                 case GrappleType.Strike:
                 {
                     float bonusPercent = PrototypeGrowthModelCatalog.ArrowStrikeBaseDamageBonus * 100f;
                     return $"选中即生效：所有伤害 +{bonusPercent:0}%（钩住命中 / 每圈伤害 / 重击 / 持续伤害均提高）；" +
-                           "后续可强化 每圈伤害 / 每次回收涨槽 / 重击倍率。";
+                           "后续可强化 每圈伤害 / 每次回收涨槽 / 重击倍率，以及船体（移动速度 / 转向速度 / 拾取垃圾量）。";
                 }
 
                 case GrappleType.Split:
@@ -517,7 +593,7 @@ namespace Yujian.Prototype
                     float percent = PrototypeGrappleLoadout.SplitTotalPercentAt(lv, extraHeads) * 100f;
                     return $"每次发射分裂为 {heads} 个钩头（选中流派额外 +{extraHeads} 个头）；" +
                            $"槽满重击按目标最大生命的 {percent:0.##}% 结算（多钩头逐个递减）；" +
-                           "后续可强化 钩头数 / 单头伤害 / 分叉衰减。";
+                           "后续可强化 钩头数 / 单头伤害 / 分叉衰减，以及船体（移动速度 / 转向速度 / 拾取垃圾量）。";
                 }
 
                 default:
@@ -541,7 +617,7 @@ namespace Yujian.Prototype
             }
 
             RunBuffPanel.ShowChoice(
-                "三选一 · 选择本趟流派（之后只出该流派强化）",
+                "三选一 · 选择本趟流派（之后出该流派强化 + 通用强化）",
                 labels,
                 index =>
                 {
@@ -647,15 +723,23 @@ namespace Yujian.Prototype
             return new[] { GrappleType.Shock, GrappleType.Strike, GrappleType.Split };
         }
 
-        /// <summary>模型①：锁定流派下还没叠满的专属强化（最多 3 条；不足 3 条就是全部）。</summary>
+        /// <summary>
+        /// 模型①：锁定流派后的三选一候选（2026-12-22 扩充通用池后）：
+        ///   · 本流派专属强化还没叠满时：**保底 1 条专属**，其余 2 条从 剩余专属 + 通用项 里随机；
+        ///   · 本流派专属全满：只出通用项（最多 3 条）；
+        ///   · 通用项按 IsCommonExcludedForLockedStream 剔除与专属重复的项。
+        /// </summary>
         public static List<GrowthModelOption> DrawArrowRowUpgrades()
         {
-            List<GrowthModelOption> available = new List<GrowthModelOption>(3);
+            List<GrowthModelOption> available = new List<GrowthModelOption>(
+                PrototypeGrowthModelCatalog.ArrowRowMaxStacks + PrototypeGrowthModelCatalog.CommonOptionCount);
 
             if (!hasLockedStream)
             {
                 return available;
             }
+
+            List<GrowthModelOption> streamUpgrades = new List<GrowthModelOption>(PrototypeGrowthModelCatalog.ArrowRowMaxStacks);
 
             for (int i = 0; i < PrototypeGrowthModelCatalog.ArrowRowOptions.Length; i++)
             {
@@ -663,24 +747,59 @@ namespace Yujian.Prototype
 
                 if (option.type == lockedStream && arrowStacks[i] < option.maxStacks)
                 {
-                    available.Add(option);
+                    streamUpgrades.Add(option);
                 }
             }
 
-            Shuffle(available);
-
-            if (available.Count > 3)
+            if (streamUpgrades.Count == 0)
             {
-                available.RemoveRange(3, available.Count - 3);
+                // 本流派专属已叠满：只从通用项里抽
+                AppendAvailableCommonOptions(available);
+                Shuffle(available);
+
+                if (available.Count > 3)
+                {
+                    available.RemoveRange(3, available.Count - 3);
+                }
+
+                return available;
             }
 
+            // 保底 1 条本流派专属（通用项多了以后不能把流派强化的出现率稀释掉）
+            int guaranteedIndex = UnityEngine.Random.Range(0, streamUpgrades.Count);
+            GrowthModelOption guaranteed = streamUpgrades[guaranteedIndex];
+            available.Add(guaranteed);
+
+            List<GrowthModelOption> rest = new List<GrowthModelOption>(
+                streamUpgrades.Count - 1 + PrototypeGrowthModelCatalog.CommonOptionCount);
+
+            for (int i = 0; i < streamUpgrades.Count; i++)
+            {
+                if (i != guaranteedIndex)
+                {
+                    rest.Add(streamUpgrades[i]);
+                }
+            }
+
+            AppendAvailableCommonOptions(rest);
+            Shuffle(rest);
+
+            int need = 3 - available.Count;
+
+            for (int i = 0; i < rest.Count && i < need; i++)
+            {
+                available.Add(rest[i]);
+            }
+
+            Shuffle(available);
             return available;
         }
 
         /// <summary>模型②：从可用项（未满的武器升级 / 通用强化）里随机抽 3 条不重复。</summary>
         public static List<GrowthModelOption> DrawVampireOptions()
         {
-            List<GrowthModelOption> pool = new List<GrowthModelOption>(PrototypeGrowthModelCatalog.VampireOptionCount);
+            List<GrowthModelOption> pool = new List<GrowthModelOption>(
+                PrototypeGrowthModelCatalog.VampireOptionCount + PrototypeGrowthModelCatalog.CommonOptionCount);
 
             for (int i = 0; i < PrototypeGrowthModelCatalog.VampireOptions.Length; i++)
             {
@@ -692,6 +811,7 @@ namespace Yujian.Prototype
                 }
             }
 
+            AppendAvailableCommonOptions(pool);
             Shuffle(pool);
 
             if (pool.Count > 3)
@@ -702,7 +822,10 @@ namespace Yujian.Prototype
             return pool;
         }
 
-        /// <summary>选择某个选项生效。模型① 只接受已锁定流派的专属强化；满层/未知/跨流派一律 false。</summary>
+        /// <summary>
+        /// 选择某个选项生效。两模型都接受「船体通用强化」（模型① 需先锁定流派）；
+        /// 模型① 流派专属强化只接受已锁定流派、模型② 接受武器/通用强化；满层/未知/跨流派一律 false。
+        /// </summary>
         public static bool ApplyOption(string id)
         {
             if (!runActive)
@@ -711,6 +834,39 @@ namespace Yujian.Prototype
             }
 
             PrototypeGrowthModel.Model model = PrototypeGrowthModel.ActiveModel;
+
+            if (model != PrototypeGrowthModel.Model.ArrowRow && model != PrototypeGrowthModel.Model.Vampire)
+            {
+                return false;
+            }
+
+            // 2026-12-22：船体通用强化（船速 / 转向 / 拾取垃圾量），两模型共用
+            int commonIndex = PrototypeGrowthModelCatalog.CommonIndexOf(id);
+
+            if (commonIndex >= 0)
+            {
+                if (model == PrototypeGrowthModel.Model.ArrowRow && !hasLockedStream)
+                {
+                    return false;
+                }
+
+                // 与已锁流派专属撞属性的通用项不接受（如攻击流下的「每圈伤害 +15%」）
+                if (IsCommonExcludedForLockedStream(commonIndex))
+                {
+                    return false;
+                }
+
+                GrowthModelOption commonOption = PrototypeGrowthModelCatalog.CommonOptions[commonIndex];
+
+                if (commonStacks[commonIndex] >= commonOption.maxStacks)
+                {
+                    return false;
+                }
+
+                commonStacks[commonIndex]++;
+                RefreshHint();
+                return true;
+            }
 
             if (model == PrototypeGrowthModel.Model.ArrowRow)
             {
@@ -762,9 +918,16 @@ namespace Yujian.Prototype
             return false;
         }
 
-        /// <summary>按模型查某个选项当前层数（两个目录里的 id 都认；未知返回 0）。</summary>
+        /// <summary>按模型查某个选项当前层数（流派 / 船体通用 / 模型② 目录的 id 都认；未知返回 0）。</summary>
         public static int GetStacks(string id)
         {
+            int commonIndex = PrototypeGrowthModelCatalog.CommonIndexOf(id);
+
+            if (commonIndex >= 0)
+            {
+                return commonStacks[commonIndex];
+            }
+
             int arrowIndex = PrototypeGrowthModelCatalog.ArrowRowIndexOf(id);
 
             if (arrowIndex >= 0)
@@ -786,6 +949,66 @@ namespace Yujian.Prototype
         {
             return optionIndex >= 0 && optionIndex < vampireStacks.Length ? vampireStacks[optionIndex] : 0;
         }
+
+        public static int GetCommonStacks(int optionIndex)
+        {
+            return optionIndex >= 0 && optionIndex < commonStacks.Length ? commonStacks[optionIndex] : 0;
+        }
+
+        // ---------------- 出海通用强化加成（2026-12-22；两模型共用，回岛清零） ----------------
+        // 恢复自旧出海成长（A/B）的 6 条：航速 / 转向 / 圆网半径 / 收网速度 / 钩住时间 / 每圈伤害
+        // 新补的 6 条：拾取垃圾量 / 拾取范围 / 抛网力度 / 钩爪伤害 / 回收速度 / 抛钩力度
+
+        /// <summary>船体 · 航速加成：+15%/层（加法；PrototypeBoatMotor 航速 × (1+该值)）。</summary>
+        public static float BoatSpeedBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonBoatSpeed] * PrototypeGrowthModelCatalog.BoatSpeedPerStack;
+
+        /// <summary>船体 · 转向加成：+20%/层（加法；PrototypeBoatMotor 转向 × (1+该值)）。</summary>
+        public static float BoatTurnBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonBoatTurn] * PrototypeGrowthModelCatalog.BoatTurnPerStack;
+
+        /// <summary>船体 · 拾取垃圾量加成：+5%/层（加法；每块垃圾折算数值 × (1+该值)）。</summary>
+        public static float GarbagePickupBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonPickupAmount] * PrototypeGrowthModelCatalog.GarbagePickupPerStack;
+
+        /// <summary>船体 · 拾取范围加成：+0.5m/层（PrototypeBoatLoot 自动收走半径 += 该值）。</summary>
+        public static float PickupRangeBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonPickupRange] * PrototypeGrowthModelCatalog.PickupRangePerStack;
+
+        /// <summary>渔网 · 圆网半径加成：+1m/层。</summary>
+        public static float NetRadiusBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonNetRadius] * PrototypeGrowthModelCatalog.NetRadiusPerStack;
+
+        /// <summary>渔网 · 收网速度加成：+50%/层（倍率 = 1 + 该值）。</summary>
+        public static float NetRetractSpeedBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonNetRetract] * PrototypeGrowthModelCatalog.NetRetractSpeedPerStack;
+
+        /// <summary>渔网 · 抛网力度加成：+10%/层（倍率 = 1 + 该值，作用在 throwSpeed 上）。</summary>
+        public static float NetThrowSpeedBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonNetThrow] * PrototypeGrowthModelCatalog.NetThrowSpeedPerStack;
+
+        /// <summary>钩爪 · 钩住时间加成：+20%/层（耐力衰减倍率 = 1/(1+该值)，见 HookHoldDecayScale）。</summary>
+        public static float HookHoldTimeBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonHookHold] * PrototypeGrowthModelCatalog.HookHoldTimePerStack;
+
+        /// <summary>钩住时间对应的耐力衰减倍率：1/(1+加成)（与震动流专属「缠紧」相乘）。</summary>
+        public static float HookHoldDecayScale => 1f / (1f + HookHoldTimeBonus);
+
+        /// <summary>钩爪 · 每圈伤害加成：+15%/层（加法进每圈伤害括号）。</summary>
+        public static float HookRevDamageBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonHookRevDamage] * PrototypeGrowthModelCatalog.HookRevDamagePerStack;
+
+        /// <summary>钩爪 · 钩爪伤害加成：+10%/层（钩住命中 / 重击基础 × (1+该值)）。</summary>
+        public static float HookDamageBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonHookDamage] * PrototypeGrowthModelCatalog.HookDamagePerStack;
+
+        /// <summary>钩爪 · 回收速度加成：+15%/层（收绳 / 附加钩爪回收速度 × (1+该值)）。</summary>
+        public static float HookRetractSpeedBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonHookRetract] * PrototypeGrowthModelCatalog.HookRetractSpeedPerStack;
+
+        /// <summary>钩爪 · 抛钩力度加成：+10%/层（EffectiveHookSpeed × (1+该值)）。</summary>
+        public static float HookThrowSpeedBonus =>
+            commonStacks[PrototypeGrowthModelCatalog.CommonHookThrow] * PrototypeGrowthModelCatalog.HookThrowSpeedPerStack;
 
         // ---------------- 模型① 加成查询（作用于 PrototypeBoatGrapple） ----------------
 
@@ -1071,6 +1294,12 @@ namespace Yujian.Prototype
                 for (int i = 0; i < arrowStacks.Length; i++)
                 {
                     spent += arrowStacks[i];
+                }
+
+                // 船体通用强化也算进「已选强化」次数
+                for (int i = 0; i < commonStacks.Length; i++)
+                {
+                    spent += commonStacks[i];
                 }
 
                 return $"{head} · 流派：{PrototypeGrowthModelCatalog.StreamLabel(lockedStream)}" +

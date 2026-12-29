@@ -8,12 +8,11 @@ namespace Yujian.Prototype
     ///   · ArrowRow（箭箭剑式）：本趟三选一第一次锁定一个流派，之后只出该流派强化；
     ///   · Vampire（吸血鬼幸存者式）：三把钩爪武器各自冷却、自动出手。
     ///
-    /// 场景里没有这个组件 = Off：所有现有行为不变（旧 A/B 方案照常）。
+    /// 2026-12-22 起：**箭箭剑式（ArrowRow）是当前采用的局内成长**——场景里没有这个组件时默认按 ArrowRow 跑；
+    /// 要回退（关闭局内成长、恢复旧 A/B 流程），放一个 currentModel = Off 的开关物体即可：
+    /// 编辑器菜单「屿见/出海成长/回退：关闭局内成长」一键生成。
     /// 模型非 Off 时，旧的 A/B 流程暂停（不再触发、不弹旧面板、不加旧 buff）——由
     /// PrototypeGrowthFlow 的入口检查完成，见 PrototypeGrowthModelFlow。
-    ///
-    /// 挂在一个独立空物体 "PrototypeGrowthModel" 上：切换用菜单「屿见/原型/出海成长模型/」，
-    /// **删除这个物体 = 一键还原**（工作准则第 1 条）。
     /// </summary>
     [DisallowMultipleComponent]
     public class PrototypeGrowthModel : MonoBehaviour

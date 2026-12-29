@@ -1,0 +1,186 @@
+{
+  "version": "v5",
+  "spec": {
+    "kind": "bgm",
+    "name": "yujian_island_bgm_v5",
+    "sampleRate": 44100,
+    "seed": 20260927,
+    "style": "ambient",
+    "mood": "calm",
+    "tempo": 72,
+    "key": "D",
+    "scale": "majorPentatonic",
+    "bars": 12,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "loop": true,
+    "density": 0.42,
+    "reverb": 0.34,
+    "swing": null,
+    "saturation": 1.0,
+    "motif": [
+      "D4",
+      "E4",
+      "F#4",
+      "A4",
+      "F#4",
+      "E4"
+    ],
+    "properties": {
+      "version": "v5",
+      "arrangement": "breathing/negative-space: alternating dense/thin bars + staggered voices + 7th only on dense"
+    }
+  },
+  "inheritedFromV4": {
+    "sineWarmDetuneCents": 4,
+    "velHumanize": 0.055,
+    "velNotesChanged": 114,
+    "humanizeRoles": [
+      "low",
+      "sub",
+      "pad",
+      "pad2",
+      "mid"
+    ],
+    "stereoWidth": 1.18,
+    "widthGain": 0.998841,
+    "finalPeakDbfs": -4.0
+  },
+  "negativeSpace": {
+    "pattern": "even bars dense / odd bars thin (12 bars = 6 dense + 6 thin)",
+    "thinPadVel": 0.9,
+    "thinRootVel": 0.7,
+    "shiftPad2Beats": 0.3,
+    "shiftMidBeats": 0.6,
+    "seventhVel": 0.5,
+    "seventhOnlyOnDense": true,
+    "chordNotesRemoved": 30
+  },
+  "music": {
+    "style": "ambient",
+    "mood": "calm",
+    "key": "D",
+    "scale": "majorPentatonic",
+    "keyDescription": "D majorPentatonic（干净、无冲突）",
+    "tempo": 72,
+    "bars": 12,
+    "timeSignature": "4/4",
+    "durationSeconds": 40.0,
+    "progression": [
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "Bm",
+      "G",
+      "A"
+    ],
+    "instruments": [
+      "triangle_bass",
+      "sine_soft",
+      "sine_warm",
+      "sine_warm",
+      "organ",
+      "harp_pluck",
+      "harp_pluck",
+      "marimba_fm"
+    ],
+    "noteCount": 258,
+    "swing": 0.0,
+    "drumHits": 0,
+    "anticipationNotes": 11,
+    "seventhVoices": 12
+  },
+  "render": {
+    "samples": 1764000,
+    "sampleRate": 44100,
+    "loopStart": 0,
+    "loopEnd": 1764000,
+    "loop": true,
+    "appliedGain": 1.22941,
+    "notesRendered": 258,
+    "stats": {
+      "peak": 0.891251,
+      "peakDbfs": -1.0,
+      "rms": 0.1743,
+      "rmsDbfs": -15.174,
+      "crestFactorDb": 14.174,
+      "dcOffset": -1.1e-07,
+      "clippedSamples": 0
+    }
+  },
+  "validation": {
+    "verdicts": [
+      "通过"
+    ],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\BGM\\yujian_island_bgm_v5\\yujian_island_bgm_v5.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 1764000,
+      "durationSeconds": 40.0,
+      "dataBytes": 7056000,
+      "fileBytes": 7056112,
+      "loop": {
+        "start": 0,
+        "end": 1764000
+      },
+      "hasSmplChunk": true,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.63092,
+      "peakDbfs": -4.001,
+      "rms": 0.123338,
+      "rmsDbfs": -18.178,
+      "crestFactorDb": 14.18,
+      "dcOffset": 4.4e-07,
+      "clippedSamples": 0,
+      "silentRatio": 0.003,
+      "dominantFrequencyHz": 86.13,
+      "dominantMagnitude": 0.06185,
+      "spectralCentroidHz": 2431.0,
+      "loopRangeValid": true,
+      "loopSeamJump": 0.002747,
+      "loopSeamJumpDbfs": -51.22,
+      "loopSeamJumpRatio": 0.00435,
+      "adjacentDiffP999": 0.035191,
+      "loopSeamSpike": 0.078,
+      "expectedDurationSeconds": 40.0,
+      "durationDeltaSeconds": 0.0,
+      "verdict": [
+        "通过"
+      ],
+      "reason": []
+    }
+  },
+  "scoreCheck": {
+    "padFirstBarStarts": [
+      0.0,
+      0.22,
+      0.44,
+      0.66
+    ],
+    "midFirstBarStarts": [
+      0.0,
+      0.22,
+      0.44,
+      0.66
+    ]
+  },
+  "files": [
+    "yujian_island_bgm_v5.wav",
+    "yujian_island_bgm_v5.spec.json",
+    "yujian_island_bgm_v5.mid",
+    "yujian_island_bgm_v5.preview.png"
+  ]
+}

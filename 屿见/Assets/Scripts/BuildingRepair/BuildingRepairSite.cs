@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Yujian.Core;
+using Yujian.Core.Events;
 
 namespace Yujian.BuildingRepair
 {
@@ -32,6 +33,14 @@ namespace Yujian.BuildingRepair
 
         [Tooltip("模型竖直偏移（米）。模型陷进地里就调大，浮空就调小。预制体原点不在底座时用这个补")]
         [SerializeField] private float modelYOffset = 0f;
+
+        [Tooltip("按实际渲染包围盒把修好后的模型贴到遗址底面并对中（默认开）。\n\n" +
+                 "为什么需要：展示预制体的「模型」子物体抬升写在 localPosition.y 上，" +
+                 "实例化时整棵 prefab 还会被 ModelRotation（X-90、Z180）旋转——抬升会从竖直被转成水平，" +
+                 "模型轴心留在 y=0 → 半截沉进地里（八卦楼 -4.35m）且横向偏 4.35m。\n" +
+                 "开了之后：bounds.min.y 落在遗址底面（再叠 modelYOffset），xz 以遗址中心对中。\n" +
+                 "关掉 = 回到旧行为（只按 ModelPoint + ModelRotation 放，不再修原点问题）。")]
+        [SerializeField] private bool autoGroundToSite = true;
 
         [Tooltip("模型朝向修正。项目里的建筑模型是 Z 轴朝上的原始导出（Blender），" +
                  "必须 X -90、Z 180 才是站立且正面朝外。换模型也照这个来")]
@@ -190,6 +199,10 @@ namespace Yujian.BuildingRepair
             {
                 Debug.Log($"[建筑修复] {definition.displayName} 修复完成。", this);
             }
+
+            EventBus.Publish(new BuildingRepairCompleted(
+                definition != null ? definition.buildingId : string.Empty,
+                definition != null ? definition.displayName : string.Empty));
         }
 
         /// <summary>重新打开一个已修复的遗址（读档用）。</summary>
@@ -231,6 +244,10 @@ namespace Yujian.BuildingRepair
             if (repairedPrefab != null)
             {
                 buildingInstance = Instantiate(repairedPrefab, ModelPoint, ModelRotation);
+
+                // 2026-12-26：修好后按实际包围盒贴地+对中，否则 prefab 的抬升被子物体旋转
+                // 转成水平偏移，模型会沉进地里（八卦楼 -4.35m）并横向错位。
+                GroundToSite(buildingInstance);
 
                 if (bodyRenderer != null)
                 {
@@ -297,6 +314,64 @@ namespace Yujian.BuildingRepair
         /// 项目里的建筑模型都是 Z-up 导出，不转这个角度会躺倒。
         /// </summary>
         private Quaternion ModelRotation => transform.rotation * Quaternion.Euler(modelEuler);
+
+        /// <summary>
+        /// 按实际渲染包围盒把实例化出来的建筑贴到遗址底面并对中（2026-12-26）。
+        ///
+        /// 修的是什么：模型是 Z-up 导出，靠实例化时统一给的 ModelRotation 立起来。
+        /// 但 prefab 里「模型」子物体的抬升写在 localPosition.y —— 这个值是**旋转前**的坐标，
+        /// 被整棵旋转后变成水平偏移；同时模型轴心仍在 y=0，于是：
+        ///   · 竖直方向：底面 = -半高（八卦楼 -4.35m，半截埋进地里）；
+        ///   · 水平方向：整体沿 z 偏 4.35m，和遗址方块对不上。
+        ///
+        /// 现在直接看算出来的世界包围盒：
+        ///   · bounds.min.y 对齐 ModelPoint.y（遗址底面 + modelYOffset）；
+        ///   · bounds 的 xz 中心对齐 ModelPoint 的 xz（遗址中心）。
+        /// 这样 prefab 原点在底座/中心/任意处都能摆对，也不依赖 prefab 内部结构。
+        /// </summary>
+        private void GroundToSite(GameObject instance)
+        {
+            if (!autoGroundToSite || instance == null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+            bool hasBounds = false;
+            Bounds bounds = new Bounds();
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer renderer = renderers[i];
+
+                if (renderer == null || !renderer.enabled)
+                {
+                    continue;
+                }
+
+                if (!hasBounds)
+                {
+                    bounds = renderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    bounds.Encapsulate(renderer.bounds);
+                }
+            }
+
+            if (!hasBounds)
+            {
+                return;
+            }
+
+            Vector3 anchor = ModelPoint;
+
+            instance.transform.position += new Vector3(
+                anchor.x - bounds.center.x,
+                anchor.y - bounds.min.y,
+                anchor.z - bounds.center.z);
+        }
 
         /// <summary>给其它系统复用的同一条规则：放置建筑模型时的默认修正角。</summary>
         public static Quaternion CorrectModelRotation(Quaternion baseRotation) =>

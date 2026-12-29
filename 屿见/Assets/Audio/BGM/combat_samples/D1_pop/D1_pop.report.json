@@ -1,0 +1,106 @@
+{
+  "code": "D1_pop",
+  "label": "D1 · 五声流行",
+  "note": "与 v7 同 D 五声钩子 + 轻流行鼓，衔接最顺",
+  "bpm": 114,
+  "bars": 19,
+  "drumHits": 171,
+  "drumsPerBar": 9.0,
+  "notesRendered": 494,
+  "tracks": [
+    {
+      "role": "lead",
+      "instrument": "marimba_fm",
+      "gain": 0.22,
+      "events": 38
+    },
+    {
+      "role": "arp",
+      "instrument": "nylon_pluck",
+      "gain": 0.065,
+      "events": 152
+    },
+    {
+      "role": "bass",
+      "instrument": "triangle_bass",
+      "gain": 0.18,
+      "events": 76
+    },
+    {
+      "role": "pad",
+      "instrument": "sine_warm",
+      "gain": 0.055,
+      "events": 57
+    }
+  ],
+  "barRmsDbfs": [
+    -18.96,
+    -18.29,
+    -18.58,
+    -19.15,
+    -19.0,
+    -18.53,
+    -18.68,
+    -19.19,
+    -19.11,
+    -18.66,
+    -18.84,
+    -19.27,
+    -18.98,
+    -18.54,
+    -18.73,
+    -19.16,
+    -18.97,
+    -18.54,
+    -18.96
+  ],
+  "finalPeakDbfs": -4.0,
+  "validation": {
+    "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\BGM\\combat_samples\\D1_pop\\D1_pop.wav",
+    "audioFormat": 1,
+    "channels": 2,
+    "sampleRate": 44100,
+    "bits": 16,
+    "frames": 1764000,
+    "durationSeconds": 40.0,
+    "dataBytes": 7056000,
+    "fileBytes": 7056112,
+    "loop": {
+      "start": 0,
+      "end": 1764000
+    },
+    "hasSmplChunk": true,
+    "riffSizeMismatch": false,
+    "decoded": true,
+    "analyzed": true,
+    "peak": 0.63092,
+    "peakDbfs": -4.001,
+    "rms": 0.115892,
+    "rmsDbfs": -18.719,
+    "crestFactorDb": 14.72,
+    "dcOffset": 1.773e-05,
+    "clippedSamples": 0,
+    "silentRatio": 0.0036,
+    "dominantFrequencyHz": 150.73,
+    "dominantMagnitude": 0.20961,
+    "spectralCentroidHz": 1913.8,
+    "loopRangeValid": true,
+    "loopSeamJump": 0.091461,
+    "loopSeamJumpDbfs": -20.78,
+    "loopSeamJumpRatio": 0.14496,
+    "adjacentDiffP999": 0.198436,
+    "loopSeamSpike": 0.461,
+    "expectedDurationSeconds": 40.0,
+    "durationDeltaSeconds": 0.0,
+    "verdict": [
+      "通过"
+    ],
+    "reason": []
+  },
+  "files": [
+    "D1_pop.wav",
+    "D1_pop.spec.json",
+    "D1_pop.mid",
+    "D1_pop.preview.png"
+  ]
+}

@@ -12,4 +12,211 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59a576a16f2209942b38acee2f8b08ce, type: 3}
   m_Name: AudioCatalog
   m_EditorClassIdentifier: Assembly-CSharp::Yujian.Audio.AudioCatalog
-  entries: []
+  entries:
+  - id: 11
+    clip: {fileID: 0}
+    channel: 3
+    volume: 0.75
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.05
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 12
+    clip: {fileID: 0}
+    channel: 3
+    volume: 0.75
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.05
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 20
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.65
+    pitchRange: {x: 0.96, y: 1.04}
+    cooldownSeconds: 0.05
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 21
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.55
+    pitchRange: {x: 0.97, y: 1.03}
+    cooldownSeconds: 0.05
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 22
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.7
+    pitchRange: {x: 0.96, y: 1.04}
+    cooldownSeconds: 0.06
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 23
+    clip: {fileID: 8300000, guid: e6271a4c280f41a6b6d92b3a1c184a91, type: 3}
+    channel: 2
+    volume: 0.8
+    pitchRange: {x: 0.96, y: 1.04}
+    cooldownSeconds: 0.08
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 30
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.75
+    pitchRange: {x: 0.95, y: 1.05}
+    cooldownSeconds: 0.06
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 31
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.9
+    pitchRange: {x: 0.98, y: 1.02}
+    cooldownSeconds: 0.1
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 40
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.8
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.06
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 41
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.7
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.06
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 42
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.7
+    pitchRange: {x: 0.95, y: 1.05}
+    cooldownSeconds: 0.05
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 43
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.65
+    pitchRange: {x: 0.96, y: 1.04}
+    cooldownSeconds: 0.05
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 44
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.9
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.15
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 45
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.8
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.1
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 46
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.9
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.15
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 47
+    clip: {fileID: 0}
+    channel: 3
+    volume: 0.8
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.1
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 48
+    clip: {fileID: 0}
+    channel: 3
+    volume: 0.75
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.08
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 49
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.75
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.1
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 50
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.85
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.1
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 51
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.8
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.1
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 52
+    clip: {fileID: 0}
+    channel: 2
+    volume: 0.95
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.2
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 60
+    clip: {fileID: 0}
+    channel: 3
+    volume: 0.8
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.12
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40
+  - id: 61
+    clip: {fileID: 0}
+    channel: 3
+    volume: 0.8
+    pitchRange: {x: 1, y: 1}
+    cooldownSeconds: 0.12
+    spatial: 0
+    minDistance: 3
+    maxDistance: 40

@@ -37,6 +37,7 @@ namespace Yujian.Prototype
     [RequireComponent(typeof(PrototypeBoatLoot))]
     [RequireComponent(typeof(PrototypeBoatHud))]
     [RequireComponent(typeof(PrototypeBoatDeckGear))]
+    [RequireComponent(typeof(PrototypeBoatHealth))]
     public class PrototypeBoatCombat : MonoBehaviour
     {
         /// <summary>供敌人复活时取新的生成点。</summary>
@@ -145,6 +146,8 @@ namespace Yujian.Prototype
         private PrototypeBoatNet net;
         private PrototypeBoatLoot loot;
         private PrototypeBoatHud hud;
+        private PrototypeBoatHealth health;
+        private bool returningHome;
         private ParticleSystem killBurst;
         private PrototypeGrappleFinisher finisher;
 
@@ -260,6 +263,13 @@ namespace Yujian.Prototype
 
             battleActive = true;
             warnedMissingRefs = false;
+            returningHome = false;
+
+            // 2026-12-24：每趟出海重置特殊道具增益（定潮木牌等）
+            PrototypeBoatRelicBuffs.ResetRun();
+
+            // 2026-12-26：清空「本趟拾取的图鉴物品」（右侧图标栏，每趟重新记录）
+            Yujian.Codex.CodexRunPickups.Reset();
 
             // **先解析 HUD 再接管**。这里踩过一个坑：
             //   PrototypeBoatHud.Awake 在启动时就建好了 Canvas（只是 SetActive(false)），
@@ -472,6 +482,14 @@ namespace Yujian.Prototype
             {
                 loot.ResetForBattle();
             }
+
+            if (health != null)
+            {
+                health.ResetForBattle();
+            }
+
+            // 2026-12-24：回岛清空特殊道具增益
+            PrototypeBoatRelicBuffs.ResetRun();
         }
 
         /// <summary>
@@ -717,6 +735,21 @@ namespace Yujian.Prototype
             motor = Resolve<PrototypeBoatMotor>();
             motor.Initialize(boat, boatCamera, grapple,
                 hud != null ? new Action<string>(hud.SetPrompt) : null, waterY, enemies);
+
+            // 2026-12-24 船体生命：撞上聚合体扣血（扣血事件来自 Motor.HullCollided）
+            health = Resolve<PrototypeBoatHealth>();
+            health.Initialize(hud);
+            motor.HullCollided -= OnMotorHullCollided;
+            motor.HullCollided += OnMotorHullCollided;
+        }
+
+        /// <summary>Motor 每帧把撞上的聚合体送过来（同一帧只可能有一只；连续撞由生命组件的无敌帧挡住）。</summary>
+        private void OnMotorHullCollided(PrototypeBoatEnemy enemy)
+        {
+            if (health != null)
+            {
+                health.OnHullCollision(enemy);
+            }
         }
 
         /// <summary>
@@ -920,7 +953,26 @@ namespace Yujian.Prototype
 
             motor.Tick(Time.deltaTime * boatScale, out Vector3 velocity, out Vector3 inputVelocity,
                 out float speed01);
+
+            // 2026-12-24：特殊道具「定潮木牌」看的是「本帧方向键有没有输入」
+            // （MoveInput 在 motor.Tick 里刚更新过；没有 WASD / 摇杆输入 = 停船）
+            PrototypeBoatRelicBuffs.SetStill(motor.MoveInput.sqrMagnitude <= 0.0001f);
+
             loot.CollectNearby(boat.position);
+
+            // 2026-12-24 船体生命：推进无敌/返航计时；归零且延迟到了就强制返航
+            if (health != null)
+            {
+                health.Tick(Time.deltaTime);
+
+                if (health.ReturnReady && !returningHome)
+                {
+                    returningHome = true;
+                    Debug.Log("[Boat] 船体生命归零，强制返航回岛。", this);
+                    OnExitGateReached();
+                    return;
+                }
+            }
 
             // 甲板设备（摇杆 / 转杆）自己每帧读输入驱动，这里不再调 Tick。
             // 之前从这里调，只要上面任何一步提前 return，转杆就整帧不动且不报错。

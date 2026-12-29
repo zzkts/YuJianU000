@@ -65,11 +65,20 @@ namespace Yujian.Tests
         // ---------------- 开关 / 场景解析 ----------------
 
         [Test]
-        public void ResolveSceneModel_NoComponent_ReturnsOff_AndOldFlowStillWorks()
+        public void ResolveSceneModel_NoComponent_DefaultsToArrowRow_AndExplicitOffRestoresOldFlow()
         {
             Assert.That(PrototypeGrowthModelFlow.ResolveSceneModel(),
+                Is.EqualTo(PrototypeGrowthModel.Model.ArrowRow),
+                "2026-12-22：场景里没有开关物体 → 默认采用箭箭剑式（ArrowRow）");
+
+            // 回退：场景里显式放一个 currentModel = Off 的开关物体
+            GameObject host = NewGameObject("PrototypeGrowthModelOff");
+            PrototypeGrowthModel component = host.AddComponent<PrototypeGrowthModel>();
+            component.SetModel(PrototypeGrowthModel.Model.Off);
+
+            Assert.That(PrototypeGrowthModelFlow.ResolveSceneModel(),
                 Is.EqualTo(PrototypeGrowthModel.Model.Off),
-                "场景里没有 PrototypeGrowthModel 组件 → Off");
+                "显式 Off = 回退，关闭局内成长");
 
             // Off 时旧 A/B 方案原样：A 下击碎一个聚合体 → 旧流程计数
             PrototypeGrowthFlow.BeginRun(PrototypeGrowthModifiers.Mode.A);
@@ -237,7 +246,7 @@ namespace Yujian.Tests
         }
 
         [Test]
-        public void ArrowRow_LockedStream_OnlyOffersItsOwnUpgrades_AndCapsAtThreeStacks()
+        public void ArrowRow_LockedStream_OffersOwnStreamUpgradesAndBoatOptions_AndCapsAtThreeStacks()
         {
             GameObject root = BuildLoadout(true, true, true);
             PrototypeGrappleLoadout loadout = root.GetComponent<PrototypeGrappleLoadout>();
@@ -246,12 +255,26 @@ namespace Yujian.Tests
             Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Strike));
 
             List<GrowthModelOption> options = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
-            Assert.AreEqual(3, options.Count, "攻击流应有 3 条专属强化");
+            Assert.AreEqual(3, options.Count, "锁定流派后抽 3 条");
+
+            int strikeOffered = 0;
 
             for (int i = 0; i < options.Count; i++)
             {
-                Assert.AreEqual(GrappleType.Strike, options[i].type, "锁定后只应出该流派的强化");
+                // 2026-12-22：池子 = 本流派专属强化 + 通用强化（船体 / 渔网 / 钩爪）
+                bool isStrikeUpgrade = options[i].kind == GrowthModelOptionKind.ArrowRowUpgrade
+                                       && options[i].type == GrappleType.Strike;
+                bool isCommonOption = options[i].kind == GrowthModelOptionKind.CommonUpgrade;
+                Assert.IsTrue(isStrikeUpgrade || isCommonOption,
+                    $"锁定攻击流后只应出攻击流强化或通用强化，实际：{options[i].id}");
+
+                if (isStrikeUpgrade)
+                {
+                    strikeOffered++;
+                }
             }
+
+            Assert.GreaterOrEqual(strikeOffered, 1, "锁定流派后每次三选一保底 1 条本流派专属强化");
 
             Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("arrow_shock_damage"), "跨流派选项应被拒绝");
             Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("not_an_option"));
@@ -267,12 +290,16 @@ namespace Yujian.Tests
             Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("arrow_strike_damage"), "到 3 层上限应失败");
             Assert.AreEqual(3, PrototypeGrowthModelFlow.GetStacks("arrow_strike_damage"));
 
-            List<GrowthModelOption> afterMax = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
-            Assert.AreEqual(2, afterMax.Count, "满层的选项不再出现在选项池里");
-
-            for (int i = 0; i < afterMax.Count; i++)
+            // 满层的不再出现：抽 20 次都不应再看到三个流派的满层项
+            for (int round = 0; round < 20; round++)
             {
-                Assert.AreNotEqual("arrow_strike_damage", afterMax[i].id);
+                List<GrowthModelOption> drawn = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
+                Assert.AreEqual(3, drawn.Count, "还有 2 条流派强化 + 3 条船体强化可抽，应始终给满 3 条");
+
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    Assert.AreNotEqual("arrow_strike_damage", drawn[i].id, "满层选项不该再出现在池里");
+                }
             }
         }
 
@@ -622,7 +649,10 @@ namespace Yujian.Tests
             for (int i = 0; i < drawn.Count; i++)
             {
                 Assert.IsTrue(ids.Add(drawn[i].id), "三选一不能重复");
-                Assert.IsTrue(PrototypeGrowthModelCatalog.VampireIndexOf(drawn[i].id) >= 0);
+                bool isVampireOption = PrototypeGrowthModelCatalog.VampireIndexOf(drawn[i].id) >= 0;
+                bool isCommonOption = PrototypeGrowthModelCatalog.CommonIndexOf(drawn[i].id) >= 0;
+                Assert.IsTrue(isVampireOption || isCommonOption,
+                    $"模型② 的池子 = 武器/通用 + 出海通用，实际：{drawn[i].id}");
             }
         }
 
@@ -737,6 +767,91 @@ namespace Yujian.Tests
 
             Assert.AreEqual(1, PrototypeRunState.Current.triggersDone, "模型清掉后旧 A/B 应恢复原样");
             Assert.AreEqual(0, PrototypeGrowthModelFlow.TriggersDone);
+        }
+
+        // ---------------- 船体通用强化（2026-12-22：船速 / 转向 / 拾取垃圾量） ----------------
+
+        [Test]
+        public void BoatGeneralOptions_ApplyInBothModels_AndCapAtThreeStacks()
+        {
+            GameObject root = BuildLoadout(true, true, true);
+            PrototypeGrappleLoadout loadout = root.GetComponent<PrototypeGrappleLoadout>();
+
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
+
+            Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("boat_speed_up"),
+                "模型① 未选流派前不接受船体选项（第一次只能是流派三选一）");
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Strike));
+
+            // 船速 +15%/层（2026-12-22 统一为旧出海成长口径）
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_speed_up"));
+            Assert.AreEqual(0.15f, PrototypeGrowthModelFlow.BoatSpeedBonus, 1e-5f);
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_speed_up"));
+            Assert.AreEqual(0.30f, PrototypeGrowthModelFlow.BoatSpeedBonus, 1e-5f);
+
+            // 转向 +20%/层
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_turn_up"));
+            Assert.AreEqual(0.20f, PrototypeGrowthModelFlow.BoatTurnBonus, 1e-5f);
+
+            // 拾取垃圾量 +5%/层，封顶 3 层
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+            Assert.AreEqual(0.05f, PrototypeGrowthModelFlow.GarbagePickupBonus, 1e-5f);
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+            Assert.AreEqual(0.15f, PrototypeGrowthModelFlow.GarbagePickupBonus, 1e-5f);
+            Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"), "船体通用 3 层封顶");
+            Assert.AreEqual(3, PrototypeGrowthModelFlow.GetStacks("garbage_pickup_up"));
+
+            // 满层的船体选项不再出现在抽选池里
+            for (int round = 0; round < 20; round++)
+            {
+                List<GrowthModelOption> drawn = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
+
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    Assert.AreNotEqual("garbage_pickup_up", drawn[i].id, "满层选项不该再出现");
+                }
+            }
+
+            // 回岛清零
+            PrototypeGrowthModelFlow.HandleCombatDestroyed();
+            Assert.AreEqual(0f, PrototypeGrowthModelFlow.BoatSpeedBonus, 1e-5f);
+            Assert.AreEqual(0f, PrototypeGrowthModelFlow.BoatTurnBonus, 1e-5f);
+            Assert.AreEqual(0f, PrototypeGrowthModelFlow.GarbagePickupBonus, 1e-5f);
+
+            // 模型② 也接受船体通用强化
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.Vampire);
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_speed_up"));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_turn_up"));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+            Assert.AreEqual(0.15f, PrototypeGrowthModelFlow.BoatSpeedBonus, 1e-5f);
+            Assert.AreEqual(0.20f, PrototypeGrowthModelFlow.BoatTurnBonus, 1e-5f);
+            Assert.AreEqual(0.05f, PrototypeGrowthModelFlow.GarbagePickupBonus, 1e-5f);
+        }
+
+        [Test]
+        public void GarbagePickupBonus_ScalesGarbageUnitsPerPiece()
+        {
+            GameObject root = NewGameObject("PickupBonusRoot");
+            PlayerCurrency currency = root.AddComponent<PlayerCurrency>();
+            PrototypeGrappleLoadout loadout = root.AddComponent<PrototypeGrappleLoadout>();
+            loadout.Initialize(currency, null);
+
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Strike));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+
+            PrototypeBoatLoot loot = root.AddComponent<PrototypeBoatLoot>();
+            loot.Initialize(null, -1.4f);
+
+            // 固定每块 = 100，便于验证 +10% → 110
+            TestReflect.Set(loot, "unitsPerPieceMin", 100);
+            TestReflect.Set(loot, "unitsPerPieceMax", 100);
+
+            loot.AddCollected();
+
+            Assert.AreEqual(110, loot.Collected, "拾取垃圾量 +10% 应让 100 变成 110");
         }
 
         // ---------------- 垃圾累积条 / 讨海等级 ----------------
@@ -862,26 +977,182 @@ namespace Yujian.Tests
             PrototypeGrappleLoadout loadout = root.GetComponent<PrototypeGrappleLoadout>();
 
             PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
-            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Shock));
 
-            string[] shockOptions = { "arrow_shock_damage", "arrow_shock_freq", "arrow_shock_grip" };
+            // 分裂流没有与通用项撞属性的剔除项，池子 = 9 层流派 + 12×3 层通用
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Split));
 
-            for (int i = 0; i < shockOptions.Length; i++)
+            string[] splitOptions = { "arrow_split_heads", "arrow_split_perhead", "arrow_split_decay" };
+
+            for (int i = 0; i < splitOptions.Length; i++)
             {
                 for (int layer = 0; layer < 3; layer++)
                 {
-                    Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption(shockOptions[i]),
-                        $"测试前提：{shockOptions[i]} 应能叠到 3 层");
+                    Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption(splitOptions[i]),
+                        $"测试前提：{splitOptions[i]} 应能叠到 3 层");
                 }
             }
 
-            Assert.IsFalse(PrototypeGrowthModelFlow.CanEarnChoice(), "本流派 9 层叠满后没有可选项");
+            // 2026-12-22：12 条通用强化也在池子里，要一并叠满才算池空
+            string[] commonIds =
+            {
+                "boat_speed_up", "boat_turn_up", "garbage_pickup_up", "garbage_pickup_range_up",
+                "net_radius_up", "net_retract_speed_up", "net_throw_speed_up",
+                "hook_hold_up", "hook_rev_damage_up", "hook_damage_up", "hook_retract_speed_up",
+                "hook_throw_speed_up",
+            };
+
+            for (int i = 0; i < commonIds.Length; i++)
+            {
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption(commonIds[i]),
+                        $"测试前提：{commonIds[i]} 应能叠到 3 层");
+                }
+            }
+
+            Assert.IsFalse(PrototypeGrowthModelFlow.CanEarnChoice(), "本流派 9 层 + 通用 36 层都叠满后没有可选项");
 
             PrototypeGrowthModelFlow.NotifyGarbageCollected(500);
 
             Assert.AreEqual(1, PrototypeGrowthModelFlow.TaoHaiLevel, "没有可选项不应升级");
             Assert.AreEqual(100L, PrototypeGrowthModelFlow.GarbageProgress, "条停在满格（100）");
             Assert.AreEqual(0, PrototypeGrowthModelFlow.TriggersDone);
+        }
+
+        // ---------------- 通用池扩充（2026-12-22：恢复旧六条 + 新六条） ----------------
+
+        [Test]
+        public void CommonOptions_RestoreLegacySix_AndAddSixNew()
+        {
+            Assert.AreEqual(12, PrototypeGrowthModelCatalog.CommonOptionCount);
+            Assert.AreEqual(12, PrototypeGrowthModelCatalog.CommonOptions.Length);
+
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.Vampire);
+
+            // 每条通用项各叠 1 层，验证每层数值（全为 [PLACEHOLDER] 口径）
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_speed_up"));
+            Assert.AreEqual(0.15f, PrototypeGrowthModelFlow.BoatSpeedBonus, 1e-5f, "航速 +15%（旧口径）");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("boat_turn_up"));
+            Assert.AreEqual(0.20f, PrototypeGrowthModelFlow.BoatTurnBonus, 1e-5f, "转向 +20%（旧口径）");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_up"));
+            Assert.AreEqual(0.05f, PrototypeGrowthModelFlow.GarbagePickupBonus, 1e-5f, "拾取垃圾量 +5%");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("garbage_pickup_range_up"));
+            Assert.AreEqual(0.5f, PrototypeGrowthModelFlow.PickupRangeBonus, 1e-5f, "拾取范围 +0.5m");
+
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("net_radius_up"));
+            Assert.AreEqual(1f, PrototypeGrowthModelFlow.NetRadiusBonus, 1e-5f, "圆网半径 +1m（旧口径）");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("net_retract_speed_up"));
+            Assert.AreEqual(0.5f, PrototypeGrowthModelFlow.NetRetractSpeedBonus, 1e-5f, "收网速度 +50%（旧口径）");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("net_throw_speed_up"));
+            Assert.AreEqual(0.10f, PrototypeGrowthModelFlow.NetThrowSpeedBonus, 1e-5f, "抛网力度 +10%");
+
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_hold_up"));
+            Assert.AreEqual(0.20f, PrototypeGrowthModelFlow.HookHoldTimeBonus, 1e-5f, "钩住时间 +20%（旧口径）");
+            Assert.AreEqual(1f / 1.2f, PrototypeGrowthModelFlow.HookHoldDecayScale, 1e-5f, "衰减 = 1/1.2");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_rev_damage_up"));
+            Assert.AreEqual(0.15f, PrototypeGrowthModelFlow.HookRevDamageBonus, 1e-5f, "每圈伤害 +15%（旧口径）");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_damage_up"));
+            Assert.AreEqual(0.10f, PrototypeGrowthModelFlow.HookDamageBonus, 1e-5f, "钩爪伤害 +10%");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_retract_speed_up"));
+            Assert.AreEqual(0.15f, PrototypeGrowthModelFlow.HookRetractSpeedBonus, 1e-5f, "回收速度 +15%");
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_throw_speed_up"));
+            Assert.AreEqual(0.10f, PrototypeGrowthModelFlow.HookThrowSpeedBonus, 1e-5f, "抛钩力度 +10%");
+
+            // 回岛清零
+            PrototypeGrowthModelFlow.HandleCombatDestroyed();
+            Assert.AreEqual(0f, PrototypeGrowthModelFlow.BoatSpeedBonus, 1e-5f);
+            Assert.AreEqual(0f, PrototypeGrowthModelFlow.NetRadiusBonus, 1e-5f);
+            Assert.AreEqual(0f, PrototypeGrowthModelFlow.HookDamageBonus, 1e-5f);
+            Assert.AreEqual(1f, PrototypeGrowthModelFlow.HookHoldDecayScale, 1e-5f, "清零后衰减倍率回到 1");
+        }
+
+        [Test]
+        public void ArrowRow_GuaranteesStreamUpgrade_AndExcludesDuplicateCommon()
+        {
+            GameObject root = BuildLoadout(true, true, true);
+            PrototypeGrappleLoadout loadout = root.GetComponent<PrototypeGrappleLoadout>();
+
+            // 攻击流：每次抽至少 1 条攻击流专属；「每圈伤害 +15%」通用被剔除
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Strike));
+            Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("hook_rev_damage_up"),
+                "攻击流下通用「每圈伤害 +15%」与专属重复，应被剔除");
+
+            for (int round = 0; round < 40; round++)
+            {
+                List<GrowthModelOption> drawn = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
+                Assert.AreEqual(3, drawn.Count, "锁定流派后应给满 3 条");
+
+                int streamCount = 0;
+
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    Assert.AreNotEqual("hook_rev_damage_up", drawn[i].id, "被剔除的通用项不该出现在池里");
+
+                    if (drawn[i].kind == GrowthModelOptionKind.ArrowRowUpgrade)
+                    {
+                        streamCount++;
+                    }
+                }
+
+                Assert.GreaterOrEqual(streamCount, 1, "通用池扩大后仍保底 1 条本流派专属强化");
+            }
+
+            // 震动流：「钩住时间 +20%」通用被剔除（专属「缠紧」已覆盖）
+            PrototypeGrowthModelFlow.HandleCombatDestroyed();
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Shock));
+            Assert.IsFalse(PrototypeGrowthModelFlow.ApplyOption("hook_hold_up"),
+                "震动流下通用「钩住时间 +20%」与专属「缠紧」重复，应被剔除");
+
+            for (int round = 0; round < 40; round++)
+            {
+                List<GrowthModelOption> drawn = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
+
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    Assert.AreNotEqual("hook_hold_up", drawn[i].id, "被剔除的通用项不该出现在池里");
+                }
+            }
+
+            // 分裂流：无重复，两条通用都可用
+            PrototypeGrowthModelFlow.HandleCombatDestroyed();
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Split));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_rev_damage_up"));
+            Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption("hook_hold_up"));
+        }
+
+        [Test]
+        public void ArrowRow_StreamUpgradesFull_DrawsOnlyCommonOptions()
+        {
+            GameObject root = BuildLoadout(true, true, true);
+            PrototypeGrappleLoadout loadout = root.GetComponent<PrototypeGrappleLoadout>();
+
+            PrototypeGrowthModelFlow.BeginRunForTests(PrototypeGrowthModel.Model.ArrowRow, loadout);
+            Assert.IsTrue(PrototypeGrowthModelFlow.SelectStream(GrappleType.Strike));
+
+            string[] strikeIds = { "arrow_strike_damage", "arrow_strike_gauge", "arrow_strike_crit" };
+
+            for (int i = 0; i < strikeIds.Length; i++)
+            {
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    Assert.IsTrue(PrototypeGrowthModelFlow.ApplyOption(strikeIds[i]));
+                }
+            }
+
+            for (int round = 0; round < 20; round++)
+            {
+                List<GrowthModelOption> drawn = PrototypeGrowthModelFlow.DrawArrowRowUpgrades();
+                Assert.AreEqual(3, drawn.Count, "流派叠满后应从通用池抽满 3 条");
+
+                for (int i = 0; i < drawn.Count; i++)
+                {
+                    Assert.AreEqual(GrowthModelOptionKind.CommonUpgrade, drawn[i].kind,
+                        "流派专属叠满后只出通用项");
+                }
+            }
         }
     }
 }

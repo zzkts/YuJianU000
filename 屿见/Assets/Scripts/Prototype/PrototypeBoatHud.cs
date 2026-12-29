@@ -151,6 +151,23 @@ namespace Yujian.Prototype
         [Tooltip("警告停留时间（秒）")]
         [Min(0.1f)] public float warningFlashSeconds = 1.8f;
 
+        [Header("船体生命（左上角，2026-12-24）")]
+        public HudTextStyle hull = new HudTextStyle
+        {
+            content = "船体 ●●●  3/3",
+            fontSize = 26,
+            color = new Color(1f, 0.72f, 0.62f, 1f),
+            anchoredPosition = new Vector2(42f, -42f),
+            sizeDelta = new Vector2(420f, 36f),
+            anchor = TextAnchor.UpperLeft,
+        };
+
+        [Tooltip("生命只剩 1 点时的颜色")]
+        public Color hullLowColor = new Color(1f, 0.35f, 0.3f, 1f);
+
+        [Tooltip("生命归零时的颜色")]
+        public Color hullEmptyColor = new Color(0.6f, 0.6f, 0.6f, 0.85f);
+
         [Header("浮动伤害数字（锚在钩爪咬住的世界坐标）")]
         [Tooltip("同屏最多几个；超出后复用最旧的那个，不会无限生成")]
         [Min(1)] public int floatingCapacity = 16;
@@ -214,6 +231,7 @@ namespace Yujian.Prototype
         private Text damageText;
         private Text warningText;
         private float warningTimer;
+        private Text hullText;
         private Text ropeText;
         private Text trashText;
         private Text netText;
@@ -239,6 +257,9 @@ namespace Yujian.Prototype
 
         /// <summary>最近一次警告文案（测试/调试用）。</summary>
         public string LastWarning { get; private set; } = string.Empty;
+
+        /// <summary>最近一次写入的船体生命文案（测试/调试用），如「船体 ●●○  2/3」。</summary>
+        public string HullText { get; private set; } = string.Empty;
 
         /// <summary>
         /// 战斗 HUD 的 Canvas。给场景接管用：接管时要排除它，否则第二次进战斗
@@ -399,6 +420,10 @@ namespace Yujian.Prototype
             PlaceFromStyle(warningText.rectTransform, warning);
             warningText.text = string.Empty;
 
+            // 船体生命（左上角）
+            hullText = CreateText(root, "Hull", hull);
+            PlaceFromStyle(hullText.rectTransform, hull);
+
             // 渔网状态（右上角）
             netText = CreateText(root, "Net", net);
             PlaceFromStyle(netText.rectTransform, net);
@@ -509,6 +534,36 @@ namespace Yujian.Prototype
 
             gaugeFill.fillAmount = Mathf.Clamp01(ratio);
             gaugeFill.color = color;
+        }
+
+        /// <summary>
+        /// 船体生命显示（左上角）：如「船体 ●●○  2/3」。
+        /// 只在受击 / 重置时调用，不每帧拼字符串。
+        /// </summary>
+        public void SetHullHealth(int current, int max)
+        {
+            int safeMax = Mathf.Max(1, max);
+            int safeCurrent = Mathf.Clamp(current, 0, safeMax);
+
+            string dots = string.Empty;
+
+            for (int i = 0; i < safeMax; i++)
+            {
+                dots += i < safeCurrent ? "●" : "○";
+            }
+
+            string text = $"船体 {dots}  {safeCurrent}/{safeMax}";
+            HullText = text;
+
+            if (hullText == null)
+            {
+                return;
+            }
+
+            hullText.text = text;
+            hullText.color = safeCurrent <= 0
+                ? hullEmptyColor
+                : (safeCurrent == 1 ? hullLowColor : hull.color);
         }
 
         /// <summary>讨海等级累积条（0~1）。visible=false 时整条隐藏（例如模型关闭）。</summary>

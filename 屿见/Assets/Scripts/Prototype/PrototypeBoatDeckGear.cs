@@ -50,6 +50,11 @@ namespace Yujian.Prototype
         [SerializeField, Min(0.5f)] private float stickFollowSpeed = 14f;
 
         [Header("转杆")]
+        [Tooltip("转杆追目标的平滑时间（秒，SmoothDamp 的 smoothTime）。\n\n" +
+                 "0 = 直接瞬移到目标（旧行为：滚一格 30° 一帧跳过去，像瞬移）；" +
+                 "越大越软越慢。0.10~0.15 是「跟手但带一点阻尼」")]
+        [SerializeField, Range(0f, 0.5f)] private float crankSmoothTime = 0.12f;
+
         [Tooltip("自己每帧读输入驱动设备，不依赖战斗主类调用。\n\n" +
                  "为什么这样：原来靠 PrototypeBoatCombat 每帧调 Tick，只要调用链上有任何一处" +
                  "提前 return（钩爪未发射、组件没解析到），转杆就整个不动，而且不报错。" +
@@ -84,6 +89,13 @@ namespace Yujian.Prototype
         private Quaternion crankBaseRotation = Quaternion.identity;
 
         /// <summary>
+        /// 转杆原始朝向是否已经记下（只在第一次 Configure 时采样一次）。
+        /// 不能每趟开战都重采样：上一趟结束后转杆停在某个旋转过的角度，
+        /// 若把它当新基准，下一趟的「原始朝向」就被污染、越玩越偏。
+        /// </summary>
+        [System.NonSerialized] private bool crankBaseCaptured;
+
+        /// <summary>
         /// 转杆的旋转轴，已换算到 CrankPivot 的局部空间。
         ///
         /// 取的是 Axle 的世界 Y 轴（Cylinder 的轴线）再转进枢轴空间，
@@ -91,6 +103,26 @@ namespace Yujian.Prototype
         /// 不会出现「轴横着但把手在另一个平面上转」的错位。
         /// </summary>
         private Vector3 crankAxisLocal = Vector3.left;
+
+        /// <summary>转杆当前显示角度（度，已含平滑、**不折算到 ±180°**），和 <see cref="grapple.CrankAngleDegrees"/> 之间差一小段追赶时间。</summary>
+        private float currentCrankAngle;
+
+        /// <summary>
+        /// 转杆的平滑目标角（度，已含平滑、**不折算圈数**）。
+        /// 2026-12-26：以前目标会先折算到离当前显示角最近的等价角（±360°），
+        /// 结果输入已转过整整一圈、显示还没追上时，那一圈会被直接抹掉、跳过不转；
+        /// 现在目标改成按输入增量逐度累加（见 <see cref="DriveCrank"/>），输入转多少度就补多少度。
+        /// </summary>
+        private float targetCrankAngle;
+
+        /// <summary>上一帧读到的 grapple 原始累计角（未取反），用来求这一帧的输入增量（可超过 360°）。</summary>
+        private float lastRawCrankAngle;
+
+        /// <summary>是否已经用原始角初始化过（Configure 或第一帧）。</summary>
+        private bool hasCrankSample;
+
+        /// <summary>SmoothDamp 用的角速度状态。</summary>
+        private float crankAngleVelocity;
 
         private void Awake()
         {
@@ -125,10 +157,13 @@ namespace Yujian.Prototype
 
             if (!ShouldDriveCrank())
             {
+                // 不驱动时（空闲 / 飞行 / 回岛重置）：转杆保持原地不动，不自己转回去；
+                // 只同步原始角基线，免得重置后再驱动时把旧累计量当成输入增量。
+                SyncCrankTrackingWhileIdle();
                 return;
             }
 
-            DriveCrank();
+            DriveCrank(Time.deltaTime);
         }
 
         /// <summary>
@@ -213,7 +248,12 @@ namespace Yujian.Prototype
 
             if (crankPivot != null)
             {
-                crankBaseRotation = crankPivot.localRotation;
+                // 只记一次原始朝向：多趟共用一个组件，不能把上一趟转过的角度当新基准
+                if (!crankBaseCaptured)
+                {
+                    crankBaseRotation = crankPivot.localRotation;
+                    crankBaseCaptured = true;
+                }
 
                 // 转杆的旋转轴 = Axle 的局部 Y 轴（Cylinder 的轴线），换算到枢轴空间。
                 // 这样无论 Axle 在场景里被摆成什么角度，转杆都绕它自己的轴转，不会轴手分离。
@@ -236,7 +276,29 @@ namespace Yujian.Prototype
                 }
 
                 crankAxisLocal = axis;
+
+                // 初始化角度跟踪：直接对齐到当前累计角（新一趟 CrankAngleDegrees 已被钩爪归零，这里就是基准姿态）。
+                SampleCrankFromGrapple();
             }
+        }
+
+        /// <summary>用钩爪当前累计角初始化/重新锚定转杆目标（不做动画，直接对齐）。</summary>
+        private void SampleCrankFromGrapple()
+        {
+            if (grapple == null)
+            {
+                return;
+            }
+
+            float raw = grapple.CrankAngleDegrees;
+            lastRawCrankAngle = raw;
+            targetCrankAngle = -raw;
+            currentCrankAngle = targetCrankAngle;
+            crankAngleVelocity = 0f;
+            hasCrankSample = true;
+
+            // 直接还原到模型原始朝向 + 基准角（新一趟开战即回到原始位置，不做动画）
+            ApplyCrankRotation();
         }
 
         /// <summary>
@@ -247,7 +309,7 @@ namespace Yujian.Prototype
         public void Tick(Vector2 moveInput, float mouseDeltaX, float deltaTime)
         {
             DriveStick(moveInput, deltaTime);
-            DriveCrank();
+            DriveCrank(deltaTime);
         }
 
         /// <summary>
@@ -312,23 +374,115 @@ namespace Yujian.Prototype
         }
 
         /// <summary>
-        /// 转杆视觉旋转。角度直接取 <see cref="PrototypeBoatGrapple.CrankAngleDegrees"/>，
+        /// 转杆视觉旋转（2026-12-24：加了平滑）。角度取 <see cref="PrototypeBoatGrapple.CrankAngleDegrees"/> 的**反向**，
         /// 旋转轴取 <see cref="crankAxisLocal"/>——那是 Axle 圆柱轴线的方向，不是猜的 X 或 Z。
         ///
-        /// 所以：鼠标逆时针画圈 → 角度增加 → 转杆绕自己的轴正向转；
-        /// 顺时针画圈反之。轴手永远同一根，不依赖摄像机朝哪。
+        /// 方向说明（2026-12-24）：以玩家视角（船尾朝前看）水平向右转 90°、正对转杆圆面时，
+        /// 玩家看到的画面右方 = 船尾方向、上方 = 船顶。场景里转杆轴（Axle.up）指向船头/右舷，
+        /// 正向绕它会把手柄从「上」转向「画面左」＝ 逆时针——这就是之前向下滚轮时转杆转反的原因。
+        /// 这里取负号：向下滚轮回收（角度增加）→ 画面顺时针；向上滚轮放绳 → 逆时针。
         ///
-        /// 想整体反向：把 <see cref="crankAxisLocal"/> 取负即可（一处）。
+        /// 只反转视觉，不动 <see cref="PrototypeBoatGrapple.CrankAngleDegrees"/> 的语义
+        /// （它同时是攻击槽的累计量，逆时针为正）。想再整体反向：把下面的负号去掉即可（一处）。
+        ///
+        /// **平滑**：滚一格是 30° 的阶跃，原来直接赋值等于一帧跳过去，看起来像瞬移。
+        /// 用 SmoothDamp 追目标——有加速-减速的弧线，停下后精确到达，且与帧率无关。
+        ///
+        /// **不折算圈数（2026-12-26）**：目标角按「输入增量」逐度累加：
+        ///   `targetCrankAngle -= (CrankAngleDegrees - 上一帧)`。
+        /// 以前把目标折到离显示角最近的 ±360° 等价角，一旦输入已转过整整一圈、显示还没追上，
+        /// 那一圈（甚至几圈）就被直接抹掉、永远补不回来；现在输入累计多少度，转杆就补转多少度
+        /// （多圈也逐度经过，不跳角）。停止输入后 SmoothDamp 会在原目标上精确停住。
+        ///
+        /// 新一趟 / 回岛重置（CrankAngleDegrees 归零）不在驱动期发生：
+        /// 不驱动时转杆**保持原地不动、不自己转回去**（<see cref="SyncCrankTrackingWhileIdle"/> 只同步基线）；
+        /// 下一趟开战时 <see cref="Configure"/> 里的 <see cref="SampleCrankFromGrapple"/> 直接把姿态还原到模型原始朝向。
+        /// deltaTime == 0（暂停 / EditMode 测试）或 crankSmoothTime == 0 时直接对齐。
         /// </summary>
-        private void DriveCrank()
+        private void DriveCrank(float deltaTime)
         {
             if (crankPivot == null || grapple == null)
             {
                 return;
             }
 
+            float raw = grapple.CrankAngleDegrees;
+
+            if (!hasCrankSample)
+            {
+                // 没走 Configure / 首帧：直接对齐到当前累计角，不产生动画
+                hasCrankSample = true;
+                lastRawCrankAngle = raw;
+                targetCrankAngle = -raw;
+                currentCrankAngle = targetCrankAngle;
+                crankAngleVelocity = 0f;
+            }
+            else
+            {
+                float inputDelta = raw - lastRawCrankAngle;
+                lastRawCrankAngle = raw;
+
+                // 输入增量原样累加（不折算 ±360°）：输入转过一圈，目标也走一圈，动画逐度补上
+                targetCrankAngle -= inputDelta;
+            }
+
+            if (deltaTime <= 0f || crankSmoothTime <= 0.0001f)
+            {
+                currentCrankAngle = targetCrankAngle;
+                crankAngleVelocity = 0f;
+            }
+            else
+            {
+                currentCrankAngle = Mathf.SmoothDamp(
+                    currentCrankAngle, targetCrankAngle, ref crankAngleVelocity,
+                    crankSmoothTime, Mathf.Infinity, deltaTime);
+            }
+
+            ApplyCrankRotation();
+        }
+
+        /// <summary>
+        /// 不驱动转杆的帧（空闲 / 飞行 / 回岛重置后）：**不写 localRotation、不推进平滑、不动位置和角度**，
+        /// 转杆停在哪就是哪（2026-12-26 用户要求：不要自己转回原位）。
+        /// 只把原始角基线对齐到钩爪当前值（重置归零时避免下次驱动把旧累计量当输入增量）。
+        /// 目标角保留在显示位置对应的角度上，下一次输入在它上面继续累加。
+        /// </summary>
+        private void SyncCrankTrackingWhileIdle()
+        {
+            if (crankPivot == null || grapple == null)
+            {
+                return;
+            }
+
+            float raw = grapple.CrankAngleDegrees;
+
+            if (!hasCrankSample)
+            {
+                hasCrankSample = true;
+                lastRawCrankAngle = raw;
+                targetCrankAngle = -raw;
+                return;
+            }
+
+            // 重置/外部改值：基线对齐，目标继续沿用当前显示姿态（不拉回基准角）
+            if (!Mathf.Approximately(raw, lastRawCrankAngle))
+            {
+                lastRawCrankAngle = raw;
+                targetCrankAngle = currentCrankAngle;
+                crankAngleVelocity = 0f;
+            }
+        }
+
+        /// <summary>把当前显示角写到转杆枢轴上（叠加模型原始朝向）。</summary>
+        private void ApplyCrankRotation()
+        {
+            if (crankPivot == null)
+            {
+                return;
+            }
+
             crankPivot.localRotation = crankBaseRotation
-                * Quaternion.AngleAxis(grapple.CrankAngleDegrees, crankAxisLocal);
+                * Quaternion.AngleAxis(currentCrankAngle, crankAxisLocal);
         }
 
         /// <summary>按名字递归找子物体。层级不深，开销可以忽略。</summary>

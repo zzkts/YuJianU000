@@ -1,0 +1,210 @@
+﻿模块,子模块,参数,代码名或位置,数值,单位,状态,来源,说明
+A 出海战斗,船只操控,前进极速,PrototypeBoatMotor.forwardSpeed,14,米/秒,生效,PrototypeBoatMotor.cs / Test.unity,满油门沿船头方向
+A 出海战斗,船只操控,转向角速度,PrototypeBoatMotor.turnSpeedDegrees,90,度/秒,生效,PrototypeBoatMotor.cs / Test.unity,A/D 或手柄左摇杆 X
+A 出海战斗,船只操控,倒退速度倍率,PrototypeBoatMotor.reverseSpeedScale,0.55,倍,生效,PrototypeBoatMotor.cs / Test.unity,S 时 forwardSpeed × 0.55
+A 出海战斗,船只操控,拉锯时航速倍率,PrototypeBoatMotor.tensionSpeedScale,0.6,倍,生效,PrototypeBoatMotor.cs / Test.unity,钩爪咬住（Tension）期间
+A 出海战斗,船只操控,牵引速度/米,PrototypeBoatMotor.pullPerMeter,0.2,(米/秒)/米,生效,PrototypeBoatMotor.cs / Test.unity,向聚合体的拉拽速度 = 距离 × 0.2，无上限
+A 出海战斗,视角,鼠标灵敏度,PrototypeBoatMotor.mouseSensitivity,0.12,度/像素,生效,PrototypeBoatMotor.cs / Test.unity,
+A 出海战斗,视角,俯仰下限/上限,PrototypeBoatMotor.minPitch / maxPitch,-55 ~ 55,度,生效,PrototypeBoatMotor.cs / Test.unity,
+A 出海战斗,视角,锁定平滑速度,PrototypeBoatMotor.lockTurnSpeed,6,1/秒,生效,PrototypeBoatMotor.cs / Test.unity,咬住时朝目标的插值系数
+A 出海战斗,视角,锁定俯仰范围,PrototypeBoatMotor.lockPitchRange,15,度,生效,PrototypeBoatMotor.cs / Test.unity,±15° 手动微调
+A 出海战斗,视角,锁定灵敏度倍率,PrototypeBoatMotor.lockSensitivityScale,1.8,倍,生效,PrototypeBoatMotor.cs / Test.unity,
+A 出海战斗,视角,FOV平滑速度,PrototypeBoatCombat.Update 内常数,12,1/秒,生效,PrototypeBoatCombat.cs,
+A 出海战斗,手柄,左摇杆死区,PrototypeBoatMotor.ReadInputs 内常数,0.15,无量纲,生效,PrototypeBoatMotor.cs,低于死区不接管键盘值
+A 出海战斗,碰撞,船壳半径,PrototypeBoatMotor.hullRadius,1.3,米,生效,PrototypeBoatMotor.cs / Test.unity,胶囊 vs 圆手算（PrototypeBoatCollision.Resolve）
+A 出海战斗,碰撞,船壳半长,PrototypeBoatMotor.hullHalfLength,2.8,米,生效,PrototypeBoatMotor.cs / Test.unity,
+A 出海战斗,碰撞,聚合体碰撞半径系数,PrototypeBoatEnemy.BodyRadius,0.9,倍,生效,PrototypeBoatEnemy.cs,"半径 = max(|scale.x|,|scale.z|)×0.5×0.9；scale 3.4 时 = 1.53 米"
+A 出海战斗,船体外观,船体浮沉幅度,PrototypeBoatMotor.bobAmplitude,0.06,米,生效,PrototypeBoatMotor.cs / Test.unity,仅表现
+A 出海战斗,船体外观,船体浮沉频率,PrototypeBoatMotor.bobFrequency,1.6,Hz,生效,PrototypeBoatMotor.cs / Test.unity,仅表现
+A 出海战斗,船体外观,船体高度,PrototypeBoatMotor.boatHeight,0.55,米,生效,PrototypeBoatMotor.cs / Test.unity,
+A 出海战斗,相机,眼高,PrototypeBoatCombat.eyeHeight,1.75,米,生效,PrototypeBoatCombat.cs / Test.unity,
+A 出海战斗,相机,镜头本地 Z,PrototypeBoatCombat.eyeLocalZ,-0.6,米,生效,PrototypeBoatCombat.cs / Test.unity,负值在船尾方向
+A 出海战斗,相机,默认视野,PrototypeBoatCombat.defaultFov,62,度,生效,PrototypeBoatCombat.cs / Test.unity,
+A 出海战斗,相机,锁定视野倍率,PrototypeBoatCombat.lockFovScale,0.9,倍,生效,PrototypeBoatCombat.cs / Test.unity,62×0.9=55.8°
+A 出海战斗,相机,子弹时间移动倍率,PrototypeBoatGrapple.bulletTimeMoveScale,0.2,倍,生效,PrototypeBoatGrapple.cs / Test.unity,
+A 出海战斗,相机,子弹时间时长,PrototypeBoatGrapple.bulletTimeSeconds,0.5,秒,场景覆盖,Test.unity（脚本默认 1）,"槽满重击后的慢放；取 max(deltaTime, unscaledDeltaTime) 计时"
+A 出海战斗,刷怪,同场聚合体数量,PrototypeBoatCombat.enemyCount,3,只,生效,PrototypeBoatCombat.cs / Test.unity,每次进战另外 BuildEnemies 生成 3 只；Test.unity 还有 1 只激活的 BoatEnemy_Tunable → 合计 4 只
+A 出海战斗,刷怪,聚合体缩放,PrototypeBoatCombat.enemyScale,3.4,倍,生效,PrototypeBoatCombat.cs / Test.unity,Y 轴再 ×0.82 = 2.788
+A 出海战斗,刷怪,出生距离（船头方向）,PrototypeBoatCombat.enemySpawnDistance,18 ~ 27,米,生效,PrototypeBoatCombat.cs / Test.unity,
+A 出海战斗,刷怪,出生横向散布,PrototypeBoatCombat.enemySideSpread,±20,米,生效,PrototypeBoatCombat.cs / Test.unity,
+A 出海战斗,刷怪,浮出水面高度,PrototypeBoatCombat.enemyFloatHeight,0.15,米,生效,PrototypeBoatCombat.cs / Test.unity,相对 waterY
+A 出海战斗,聚合体,生命（脚本默认）,PrototypeBoatEnemy.maxHealth,1000,点,生效（运行时生成个体）,PrototypeBoatEnemy.cs,运行时 CreateEnemy 使用默认值
+A 出海战斗,聚合体,生命（Test.unity 场景实例）,PrototypeBoatEnemy.maxHealth（场景）,999999,点,不一致,Test.unity,场景对象 BoatEnemy_Tunable 激活(m_IsActive:1)；再加 BuildEnemies 3 只 → 实际 4 只；需确认是否遗留调试值
+A 出海战斗,聚合体,耐力上限（注入值）,PrototypeBoatCombat.enemyStaminaMax,100,点,生效（运行时生成个体）,PrototypeBoatCombat.cs / Test.unity,运行时 ConfigureStamina 注入
+A 出海战斗,聚合体,耐力上限（场景实例）,PrototypeBoatEnemy.maxStamina（场景）,1000,点,不一致,Test.unity,脚本默认 100，场景实例 1000
+A 出海战斗,聚合体,耐力每秒衰减,PrototypeBoatCombat.enemyStaminaDecay,35,点/秒,生效,PrototypeBoatCombat.cs / Test.unity,乘 GrowthModifiers.StaminaDecayScale、HookHoldDecayScale、GripDecayScale
+A 出海战斗,聚合体,每次涨槽（逆时针/向下滚）,PrototypeBoatCombat.enemyStaminaGain,5,点/步,生效,PrototypeBoatCombat.cs / Test.unity,每步还可 +StrikeGaugeBonusSteps + StrikeGaugeStepsBonus
+A 出海战斗,聚合体,每次扣槽（顺时针/向上滚）,PrototypeBoatCombat.enemyStaminaLoss,8,点/步,生效,PrototypeBoatCombat.cs / Test.unity,
+A 出海战斗,聚合体,被钩住时起始耐力比例,PrototypeBoatCombat.enemyStaminaStartRatio,0.25,比例,生效,PrototypeBoatCombat.cs / Test.unity,起始 25 点（上限 100 时）
+A 出海战斗,聚合体,槽满判定容差,PrototypeBoatGrapple.IsGaugeFull,0.995,比例,生效,PrototypeBoatGrapple.cs,Stamina01 ≥ 0.995 即判满
+A 出海战斗,聚合体,死亡后隐藏延迟,PrototypeBoatEnemy.hideDelaySeconds,0.6,秒（真实时间）,生效,PrototypeBoatEnemy.cs / Test.unity,
+A 出海战斗,聚合体,复活时间,PrototypeBoatEnemy.respawnSeconds,2.5,秒,生效,PrototypeBoatEnemy.cs / Test.unity,
+A 出海战斗,聚合体,受击染色时长,PrototypeBoatEnemy.TakeDamage 内常数,0.12,秒,生效,PrototypeBoatEnemy.cs,
+A 出海战斗,聚合体,上下起伏幅度（场景）,PrototypeBoatEnemy.bobAmplitude（场景）,0.35,米,场景覆盖,Test.unity（脚本默认 0.25）,
+A 出海战斗,聚合体,上下起伏频率,PrototypeBoatEnemy.bobFrequency,0.35,Hz,生效,PrototypeBoatEnemy.cs / Test.unity,
+A 出海战斗,聚合体,每圈脉冲放大倍率,PrototypeBoatEnemy.revolutionPulseScale,1.12,倍,生效,PrototypeBoatEnemy.cs / Test.unity,
+A 出海战斗,聚合体,每圈脉冲时长,PrototypeBoatEnemy.revolutionPulseSeconds,0.18,秒,生效,PrototypeBoatEnemy.cs / Test.unity,
+A 出海战斗,聚合体,自转速度,PrototypeBoatEnemy.idleSpinSpeed,6,度/秒,生效（默认关闭）,PrototypeBoatEnemy.cs / Test.unity,idleSpin 默认 0/false
+A 出海战斗,船体生命,船体最大生命,PrototypeBoatHealth.maxHealth,3,点,生效（占位）,PrototypeBoatHealth.cs / Test.unity,
+A 出海战斗,船体生命,每次撞击扣血,PrototypeBoatHealth.damagePerHit,1,点,生效（占位）,PrototypeBoatHealth.cs / Test.unity,仅撞上活着的聚合体判定
+A 出海战斗,船体生命,受击无敌时间,PrototypeBoatHealth.invulnerabilitySeconds,1,秒,生效（占位）,PrototypeBoatHealth.cs / Test.unity,
+A 出海战斗,船体生命,沉船强制返航延迟,PrototypeBoatHealth.sunkReturnDelaySeconds,1,秒,生效（占位）,PrototypeBoatHealth.cs / Test.unity,
+A 出海战斗,返航,返航判定半径,PrototypeBattleExitGate.radius,8.55,米,场景覆盖,Test.unity（脚本默认 3）,
+A 出海战斗,返航,返航停留时间,PrototypeBattleExitGate.holdSeconds,3,秒,生效,PrototypeBattleExitGate.cs / Test.unity,
+A 出海战斗,返航,返航单次触发,PrototypeBattleExitGate.oneShot,1,布尔,生效,PrototypeBattleExitGate.cs / Test.unity,
+A 出海战斗,击杀演出,击杀粒子数/寿命/速度/大小,PrototypeBoatCombat.killParticle*,34 / 0.6 / 4.2 / 0.18,个 / 秒 / 米/秒 / 米,生效,PrototypeBoatCombat.cs / Test.unity,仅表现
+B 出海战斗-钩爪,发射,钩爪初速,PrototypeBoatGrapple.hookSpeed,62,米/秒,生效,PrototypeBoatGrapple.cs / Test.unity,× 抛钩力度倍率 × (1+抛钩力度加成)
+B 出海战斗-钩爪,发射,重力,PrototypeBoatGrapple.gravity,14,米/秒²,生效,PrototypeBoatGrapple.cs / Test.unity,
+B 出海战斗-钩爪,发射,发射仰角附加,PrototypeBoatGrapple.launchLiftDegrees,0,度,生效,PrototypeBoatGrapple.cs / Test.unity,
+B 出海战斗-钩爪,发射,最低/最高仰角,PrototypeBoatGrapple.minElevationDegrees / maxElevationDegrees,-20 / 60,度,生效,PrototypeBoatGrapple.cs / Test.unity,
+B 出海战斗-钩爪,发射,多钩散射角,PrototypeBoatGrapple.fireScatterDegrees,±4（偏航）/ ±2（俯仰）,度,生效,PrototypeBoatGrapple.cs / Test.unity,俯仰取 ±fireScatterDegrees×0.5
+B 出海战斗-钩爪,发射,弹道预览步数,PrototypeBoatGrapple.trajectorySteps,34,步,生效,PrototypeBoatGrapple.cs / Test.unity,
+B 出海战斗-钩爪,回收,回收速度,PrototypeBoatGrapple.hookRetractSpeed,70,米/秒,生效,PrototypeBoatGrapple.cs / Test.unity,× (1+回收速度加成)
+B 出海战斗-钩爪,命中,基础钩爪伤害,PrototypeBoatGrapple.hookDamage,80,点,生效,PrototypeBoatGrapple.cs / Test.unity,
+B 出海战斗-钩爪,命中,暴击倍率,PrototypeBoatGrapple.critMultiplier,2,倍,生效,PrototypeBoatGrapple.cs / Test.unity,重击倍率同源，+StrikeCritBonus
+B 出海战斗-钩爪,旋转/滚轮,每次涨槽所需转角,PrototypeBoatGrapple.gaugeDegreesPerStep,30,度/步,生效,PrototypeBoatGrapple.cs / Test.unity,
+B 出海战斗-钩爪,旋转/滚轮,滚轮一格折算转角,PrototypeBoatGrapple.wheelDegreesPerNotch,30,度/格,生效,PrototypeBoatGrapple.cs / Test.unity,一格 = 1 步（默认）
+B 出海战斗-钩爪,旋转/滚轮,Windows 滚轮一格原始值,PrototypeBoatGrapple.wheelRawPerNotch,120,原始值,生效,PrototypeBoatGrapple.cs / Test.unity,|scroll.y|≥10 按 120 归一，否则按 1 归一
+B 出海战斗-钩爪,旋转/滚轮,鼠标画圈最小位移,PrototypeBoatGrapple.minTurnPixels,2,像素,生效（已无调用点）,PrototypeBoatGrapple.cs,旧画圈输入；Combat 现只喂滚轮
+B 出海战斗-钩爪,旋转/滚轮,画圈单帧最大转角,PrototypeBoatGrapple.maxStepDegrees,90,度,生效（已无调用点）,PrototypeBoatGrapple.cs,
+B 出海战斗-钩爪,旋转/滚轮,画圈最小角速度,PrototypeBoatGrapple.minTurnSpeedPerSecond,45,度/秒,生效（已无调用点）,PrototypeBoatGrapple.cs,
+B 出海战斗-钩爪,旋转/滚轮,顺时针死区,PrototypeBoatGrapple.clockwiseDeadZoneDegrees,3,度,生效（已无调用点）,PrototypeBoatGrapple.cs,
+B 出海战斗-钩爪,旋转/滚轮,每圈伤害,PrototypeBoatGrapple.damagePerRevolution,50,点/圈,生效,PrototypeBoatGrapple.cs / Test.unity,转满 360° 结算一次，对全部已咬住目标
+B 出海战斗-钩爪,收绳,每次回收步进米数,PrototypeBoatGrapple.reelMetersPerStep,0.5,米/步,生效,PrototypeBoatGrapple.cs / Test.unity,向下滚 = 拉近；向上滚最多放回脱钩时绳长
+B 出海战斗-钩爪,音频,回收音保持窗口,PrototypeBoatGrapple.wheelRetractHoldSeconds,0.2,秒,生效,PrototypeBoatGrapple.cs / Test.unity,仅向下滚刷新
+B 出海战斗-钩爪,附加钩爪,附加钩头缩放,PrototypeBoatGrapple.CreateExtra,0.34,米,生效,PrototypeBoatGrapple.cs,仅表现
+C 出海战斗-渔网,抛射,抛出速度,PrototypeBoatNet.throwSpeed,26,米/秒,生效,PrototypeBoatNet.cs / Test.unity,× (1+抛网力度加成)
+C 出海战斗-渔网,抛射,重力,PrototypeBoatNet.gravity,28,米/秒²,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,抛射,发射仰角附加,PrototypeBoatNet.launchLiftDegrees,18,度,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,抛射,最低/最高仰角,PrototypeBoatNet.minElevationDegrees / maxElevationDegrees,4 / 60,度,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,抛射,最大飞行时间,PrototypeBoatNet.maxFlightSeconds,4,秒,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,范围,圆网半径,PrototypeBoatNet.circleRadius,5,米,生效,PrototypeBoatNet.cs / Test.unity,+ 圆网半径加成(每层+1m)
+C 出海战斗-渔网,数量,同时在场渔网数,PrototypeBoatNet.maxActiveNets,1,张,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,回收,回收索引,PrototypeBoatNet.retractIndex,0.9,无量纲,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,回收,基础回收速度,PrototypeBoatNet.retractBaseSpeed,10,单位/秒,生效,PrototypeBoatNet.cs / Test.unity,× (1+收网速度加成)
+C 出海战斗-渔网,表现,闪光/落点持续,PrototypeBoatNet.flashSeconds,0.7,秒,生效,PrototypeBoatNet.cs / Test.unity,
+C 出海战斗-渔网,表现,抛射物缩放,PrototypeBoatNet.projectileScale,0.45,倍,生效,PrototypeBoatNet.cs / Test.unity,
+D 战利品,掉落,每只聚合体散落垃圾块数,PrototypeBoatLoot.lootPerEnemy,4,块,生效,PrototypeBoatLoot.cs / Test.unity,+GetLootBonus()+模型② GetExtraLootPerKill()
+D 战利品,掉落,散落半径,PrototypeBoatLoot.scatterRadius,3.5,米,生效,PrototypeBoatLoot.cs / Test.unity,半径用 sqrt 随机保证面积均匀
+D 战利品,拾取,自动拾取半径,PrototypeBoatLoot.pickupRadius,3.5,米,生效,PrototypeBoatLoot.cs / Test.unity,+ 拾取范围加成
+D 战利品,上限,场上最多散落块数,PrototypeBoatLoot.maxLoose,60,块,生效,PrototypeBoatLoot.cs / Test.unity,超出清最老
+D 战利品,表现,垃圾块尺寸范围,PrototypeBoatLoot.pieceScaleRange,0.42 ~ 0.6,米,生效,PrototypeBoatLoot.cs / Test.unity,
+D 战利品,产出,每块折算垃圾下限/上限,PrototypeBoatLoot.unitsPerPieceMin / Max,40 / 60,单位,生效,PrototypeBoatLoot.cs / Test.unity,"Random.Range(min, max+1) 整数"
+D 战利品,满载提示,「已满」提示最短间隔,PrototypeBoatLoot.fullNoticeInterval,1.5,秒,生效,PrototypeBoatLoot.cs,
+D 战利品,道具,聚合体掉道具概率,PrototypeBoatLoot.relicDropChance,0.15,概率/次,生效（占位）,PrototypeBoatLoot.cs,本趟已拥有不再掉
+D 战利品,道具,定潮木牌停船伤害加成,PrototypeBoatRelicCatalog.StillTideDamageBonus,1.0（+100%）,倍率增量,生效（占位）,PrototypeBoatRelicCatalog.cs,仅方向键无输入时生效；回岛清零
+D 战利品,道具,道具散落半径,PrototypeBoatLoot.TrySpawnRelic 内常数,1.2,米,生效,PrototypeBoatLoot.cs,
+D 战利品,道具,道具高度/缩放,PrototypeBoatLoot.TrySpawnRelic,waterY+0.55 / 0.5,米 / 米,生效,PrototypeBoatLoot.cs,
+D 战利品,表现,垃圾块离水面高度,PrototypeBoatLoot.SpawnForEnemy,waterY+0.15,米,生效,PrototypeBoatLoot.cs,
+E 局内成长,讨海等级,L1 升级所需垃圾,PrototypeGrowthModelCatalog.GarbageLevelBase,100,垃圾单位,生效（占位）,PrototypeGrowthModelCatalog.cs,
+E 局内成长,讨海等级,每级需求倍率,PrototypeGrowthModelCatalog.GarbageLevelGrowth,1.5,倍/级,生效（占位）,PrototypeGrowthModelCatalog.cs,需求 = floor(100×1.5^(L-1))
+E 局内成长,触发,每级三选一候选数,DrawArrowRowUpgrades / DrawVampireOptions,3,条,生效,PrototypeGrowthModelFlow.cs,一次最多弹 3 条，无重复
+E 局内成长,模型①,专属强化最大层数,PrototypeGrowthModelCatalog.ArrowRowMaxStacks,3,层,生效（占位）,PrototypeGrowthModelCatalog.cs,
+E 局内成长,模型①,攻击流基础：所有伤害加成,PrototypeGrowthModelCatalog.ArrowStrikeBaseDamageBonus,0.5（+50%）,倍率增量,生效（占位）,PrototypeGrowthModelCatalog.cs,选中流派即生效
+E 局内成长,模型①,震动流基础：tick 伤害加成,PrototypeGrowthModelCatalog.ArrowShockBaseTickBonus,0.25（+25%）,倍率增量,生效（占位）,PrototypeGrowthModelCatalog.cs,选中流派即生效
+E 局内成长,模型①,分裂流基础：额外钩头,PrototypeGrowthModelCatalog.ArrowSplitBaseHeadsBonus,1,个,生效（占位）,PrototypeGrowthModelCatalog.cs,选中流派即生效
+E 局内成长,通用,通用项最大层数,PrototypeGrowthModelCatalog.CommonMaxStacks,3,层,生效（占位）,PrototypeGrowthModelCatalog.cs,12 条，两模型共用（逐项见 04_局内成长选项表.csv）
+E 局内成长,模型②,武器最高等级,PrototypeGrowthModelCatalog.VampireMaxWeaponLevel,8,级,生效（占位）,PrototypeGrowthModelCatalog.cs,共 7 层升级
+E 局内成长,模型②,每级武器伤害加成,PrototypeGrowthModelCatalog.VampireWeaponDamagePerLevel,0.15（+15%）,倍率增量/级,生效（占位）,PrototypeGrowthModelCatalog.cs,加法
+E 局内成长,模型②,自动武器冷却：震动/攻击/分裂,VampireShockCooldown / StrikeCooldown / SplitCooldown,1.8 / 2.4 / 3.0,秒,生效（占位）,PrototypeGrowthModelCatalog.cs,
+E 局内成长,模型②,自动武器射程,PrototypeGrowthModelCatalog.VampireRange,30,米,生效（占位）,PrototypeGrowthModelCatalog.cs,+3m/层（最多3层）
+E 局内成长,模型②,冷却缩减下限,GetVampireCooldown 内 Mathf.Max,0.3,倍,生效,PrototypeGrowthModelFlow.cs,冷却 ≥ 基准×0.3
+E 局内成长,模型②,自动回收步长,PrototypeGrowthModelCatalog.VampireAutoReelStepSeconds,0.08,秒/步,生效（占位）,PrototypeGrowthModelCatalog.cs,Runner 可 Inspector 覆盖；每步等价 1 格向下滚（-120）
+E 局内成长,模型②,自动回收单帧最大步数,PrototypeGrowthModelFlow.AutoReelMaxStepsPerTick,32,步,生效,PrototypeGrowthModelFlow.cs,
+E 局内成长,模型②,自动武器命中系数：震动/攻击/分裂,VampireShockImpactFactor / StrikeImpactFactor / SplitHeadFactor,0.6 / 1.8 / 0.5,倍,生效（占位）,PrototypeGrowthModelCatalog.cs,命中伤害 = 钩爪基础伤害 × 武器倍率 × 系数
+E 局内成长,模型②,自动震动 tick 基础伤害/间隔,VampireShockTickBase / VampireShockTickInterval,50 / 0.5,点 / 秒,生效（占位）,PrototypeGrowthModelCatalog.cs,
+E 局内成长,模型②,自动分裂钩头散射,TryAutoWeapon 内常数,±2 俯仰 / ±4 偏航,度,生效,PrototypeBoatGrapple.cs,
+E 局内成长,模型②,自动分裂钩头数,"TryAutoWeapon：max(1, 2+floor(level/3))",2 ~ 4,个,生效,PrototypeBoatGrapple.cs,"Lv.1-2=2, Lv.3-5=3, Lv.6-8=4"
+F 工作间,钩爪类型,最高等级,PrototypeGrappleLoadout.MaxLevel,30,级,生效,PrototypeGrappleLoadout.cs,
+F 工作间,钩爪类型,基础价：震动/攻击/分裂,GetUpgradeCost baseCost,500 / 560 / 720,金币,生效,PrototypeGrappleLoadout.cs,
+F 工作间,钩爪类型,费用成长因子,GetUpgradeCost 内 0.12,每级 +12%,—,生效,PrototypeGrappleLoadout.cs,费用 = base × (1+0.12×(L-1))²
+F 工作间,钩爪类型,质变节点加价（分裂）,GetUpgradeCost,每 3 级 ×1.5,倍,生效,PrototypeGrappleLoadout.cs,
+F 工作间,钩爪类型,质变节点加价（震动/攻击）,GetUpgradeCost,每 10 级 ×1.8,倍,生效,PrototypeGrappleLoadout.cs,
+F 工作间,钩爪类型,震动型 tick 伤害公式,ShockTickDamageAt,50×1.05^(L-1),点,生效,PrototypeGrappleLoadout.cs,Lv.1=50
+F 工作间,钩爪类型,震动型 tick 间隔公式,ShockTickIntervalAt,0.5×0.85^floor((L-1)/10),秒,生效,PrototypeGrappleLoadout.cs,每 10 级 ×0.85
+F 工作间,钩爪类型,攻击型每圈倍率,GetStrikeDamageMultiplier,1.05^(L-1),倍,生效,PrototypeGrappleLoadout.cs,
+F 工作间,钩爪类型,攻击型每 10 级涨槽步数,GetStrikeGaugeBonusSteps,floor(L/10),步/结算,生效,PrototypeGrappleLoadout.cs,
+F 工作间,钩爪类型,分裂型单头基础百分比,SplitBasePercentAt,0.05+0.01×(L-1),最大生命占比,生效,PrototypeGrappleLoadout.cs,Lv.1=5%
+F 工作间,钩爪类型,分裂型钩头数,SplitHeadCountAt,2+floor(L/3),个,生效,PrototypeGrappleLoadout.cs,含主钩头
+F 工作间,钩爪类型,分裂型分叉衰减,SplitTotalPercentAt,0.75^i,倍,生效,PrototypeGrappleLoadout.cs,第 i 个头（i 从 0 起）
+F 工作间,槽位,槽位基础价,PrototypeGrappleLoadout.slotBasePrice,10,金币,生效,PrototypeGrappleLoadout.cs,
+F 工作间,槽位,槽位价格成长,PrototypeGrappleLoadout.slotPriceGrowth,1.5,倍/槽,生效,PrototypeGrappleLoadout.cs,第 n 个槽 = 10×1.5^n（n 从 0 起）
+F 工作间,强化,钩爪伤害每级加成,PrototypeGrappleLoadout.damagePerLevel,0.08（+8%）,倍率增量/级,生效,PrototypeGrappleLoadout.cs,
+F 工作间,强化,抛出力度每级加成,PrototypeGrappleLoadout.throwPerLevel,0.04（+4%）,倍率增量/级,生效,PrototypeGrappleLoadout.cs,
+F 工作间,强化,暴击率每级加成,PrototypeGrappleLoadout.critPerLevel,0.03（+3%）,概率/级,生效,PrototypeGrappleLoadout.cs,
+F 工作间,强化,暴击率上限,PrototypeGrappleLoadout.critCap,0.6（60%）,概率,生效,PrototypeGrappleLoadout.cs,
+F 工作间,强化,垃圾量强化换算,PrototypeGrappleLoadout.lootLevelsPerPiece,2 级 = +1 块,—,生效,PrototypeGrappleLoadout.cs,GetLootBonus = floor(强化等级/2)
+F 工作间,强化,强化基础价,GetEnhancementCost baseCost,800,金币,生效,PrototypeGrappleLoadout.cs,
+F 工作间,强化,强化价格成长,GetEnhancementCost growth,1.35,倍/级,生效,PrototypeGrappleLoadout.cs,
+F 工作间,强化,强化价格确定性抖动,GetEnhancementCost jitter,0.85 ~ 1.15,倍,生效,PrototypeGrappleLoadout.cs,"按 (item,level) 哈希取 0..30 档"
+F 工作间,强化,强化最低价,GetEnhancementCost Mathf.Max,10,金币,生效,PrototypeGrappleLoadout.cs,
+F 工作间,旧抽选,抽选基础价/成长/条数,rollBaseCost / rollCostGrowth / rollOptionCount,10 / 1.15 / 3,金币 / 倍 / 条,废弃（面板已改直购）,PrototypeGrappleLoadout.cs,数据层 BuildOptionPool/TryRoll 仍在，UI 不再调用
+F 工作间,船体,最高等级,PrototypeBoatCapacity.MaxLevel,30,级,生效（占位）,PrototypeBoatCapacity.cs,
+F 工作间,船体,每档级数/档数,LevelsPerTier / TierCount,10 / 3,级 / 档,生效（占位）,PrototypeBoatCapacity.cs,舢板1-10 / 渔船11-20 / 大船21-30
+F 工作间,船体,三档基础载重,TierBaseCapacity,1000 / 10000 / 100000,垃圾单位,生效（占位）,PrototypeBoatCapacity.cs,
+F 工作间,船体,档内载重成长,CapacityGrowthPerLevel,1.15,倍/级,生效（占位）,PrototypeBoatCapacity.cs,floor(档基础×1.15^档内偏移)
+F 工作间,船体,三档基础升级费,TierUpgradeBaseCost,150 / 1500 / 15000,金币,生效（占位）,PrototypeBoatCapacity.cs,
+F 工作间,船体,档内费用成长,UpgradeCostGrowth,1.2,倍/级,生效（占位）,PrototypeBoatCapacity.cs,
+F 工作间,船体,跃迁费用倍率,LeapCostMultiplier,2,倍,生效（占位）,PrototypeBoatCapacity.cs,跃迁费 = 新档基础费×2（3000 / 30000）
+F 工作间,船体,费用取整,CostRoundTo,10,金币,生效（占位）,PrototypeBoatCapacity.cs,
+G 经济回收,全局,垃圾→金币换算,EconomySettings.garbagePerCoin,5,垃圾/金币,生效（资产）,EconomySettings.asset,
+G 经济回收,全局,初始金币,EconomySettings.startingCoins / PlayerCurrency.startingMoney,0,金币,生效,EconomySettings.asset / GameScene.unity,
+G 经济回收,回收站,单站 1 级队列容量,RecyclingSettings.baseQueueCapacityPerStation,200,垃圾,生效（资产）,RecyclingSettings.asset,
+G 经济回收,回收站,每级队列容量增量,RecyclingSettings.queueCapacityPerLevel,20,垃圾/级,生效（资产）,RecyclingSettings.asset,单站容量 = 200+(L-1)×20
+G 经济回收,回收站,建站上限,RecyclingSettings.maxStations / Building_回收站.buildLimit,3,座,生效（资产）,RecyclingSettings.asset / Building_回收站.asset,
+G 经济回收,回收站,回收转换比,RecyclingSettings.garbagePerCoin,5,垃圾/金币,生效（资产）,RecyclingSettings.asset,
+G 经济回收,回收站,每周期金币（资产实际）,RecyclingSettings.asset baseCoinsPerCycle,25,金币/周期,不一致（以资产为准）,RecyclingSettings.asset,资产=25；脚本默认=5；策划案写 5 金币/5 秒
+G 经济回收,回收站,每周期金币（脚本默认）,RecyclingSettings.cs baseCoinsPerCycle,5,金币/周期,不一致（默认值）,RecyclingSettings.cs,只有重建资产不覆盖时才是 5
+G 经济回收,回收站,周期时长,RecyclingSettings.baseCycleSeconds,5,秒,生效（资产）,RecyclingSettings.asset,
+G 经济回收,回收站,单站金币速度（按资产推算）,BaseCoinsPerSecond = 25/5,5,金币/秒,派生（不一致）,RecyclingSettings.asset,按脚本默认 5 则为 1 金币/秒；需拍板
+G 经济回收,回收站,单站垃圾消耗速度（按资产推算）,BaseGarbagePerSecond = 5×5,25,垃圾/秒,派生（不一致）,RecyclingSettings.asset,按脚本默认 5 则为 5 垃圾/秒
+G 经济回收,回收站,每站等级速度倍率,RecyclingStationEffect.GetLevelSpeedMultiplier,升级表效果倍率（1级=1）,倍,生效,RecyclingStationEffect.cs,
+G 经济回收,回收站,回收速度强化（全局）,Enhancement_Huishou_01 Node_Huishouzhan_01,+20%/层,倍率增量,生效（占位）,Enhancement_Huishou_01.asset,scope=全局；可叠加；节点等级 25
+G 经济回收,回收站,回收效率强化（个体）,Enhancement_Huishou_01 Node_Huishouzhan_02,+10%/层,倍率增量,生效（占位）,Enhancement_Huishou_01.asset,scope=个体；作用于该站权重加权效率
+G 经济回收,回收站,强化节点触发等级,Enhancement_Huishou_01 node triggerLevel,25,级,生效（资产）,Enhancement_Huishou_01.asset,
+G 经济回收,普通建筑强化,4 个选项 magnitude,Enhancement_Normal_01,+50%建筑伤害 / +20%暴击点持续 / +10%建筑攻速 / +1玩家暴击倍率,—,空壳（旧战斗数值）,Enhancement_Normal_01.asset,节点：25级(01/02)、50级(03/04)；点击挖矿弃用后实际作用有限
+G 经济回收,普通建筑升级表,等级上限/效果成长/间隔,LevelUP_01.asset,50 / +12%每级 / 每25级×1.15 / 50级×1.5,—,生效（资产）,LevelUP_01.asset,
+G 经济回收,普通建筑升级表,费用：基础/成长/间隔倍率,LevelUP_01.asset,3 / 1.15 / 25级×2 / 50级×3,金币,生效（资产）,LevelUP_01.asset,
+G 经济回收,回收站升级表,等级上限/效果成长/间隔,HuishouLevelUP_01.asset,100 / +8%每级 / 每25级×1.15 / 50级×1.5,—,生效（资产）,HuishouLevelUP_01.asset,
+G 经济回收,回收站升级表,费用：基础/成长/间隔倍率,HuishouLevelUP_01.asset,3 / 1.09 / 25级×2 / 50级×3,金币,生效（资产）,HuishouLevelUP_01.asset,策划纪要指出该费用在新经济下偏低，待重标
+G 经济回收,建造,商店售价（金币）,BuildingShopCatalog.asset,风琴博物馆60 / 八卦楼80 / 菽庄花园100 / 日光岩120 / 海天堂构150 / 回收站0 / 红砖厝5,金币,生效（资产）,BuildingShopCatalog.asset,
+G 经济回收,建造,占地格数,Building_*.asset footprintCells,1×1（红砖厝 2×2）,格,生效（资产）,Building_*.asset,
+G 经济回收,建造,解锁等级,Building_*.asset unlockLevel,1,—,生效（资产）,Building_*.asset,全部建筑当前为 1
+G 经济回收,建造,建造上限,Building_*.asset buildLimit,回收站3 / 红砖厝999 / 其余0(不限),座,生效（资产）,Building_*.asset,
+G 经济回收,建造,材料需求（遗留字段）,Building_*.asset requiredMaterials,木板3/砖块1~2 等,个,遗留（核心循环已不用）,Building_*.asset,原料已退出核心循环，仅存档/蓝图展示
+H 挖矿(旧),矿石种类,4 类基础生命/奖励,OreTypeTable.asset,"10/10, 12/12, 14/14, 18/18",生命 / 金币,生效（旧玩法）,OreTypeTable.asset,type0~3
+H 挖矿(旧),关卡成长,每层生命/奖励成长,OreLevelTable.asset,+6 / +5,倍/层,生效（旧玩法）,OreLevelTable.asset,healthGrowthPerTier / rewardGrowthPerTier
+H 挖矿(旧),关卡层数,1~6 层对应矿组,OreLevelTable.levels,Lv1→Lv6 各自 1 组,—,生效（旧玩法）,OreLevelTable.asset,指向 OreGroup_Lv1..6（非 Waves）
+H 挖矿(旧),石头工具,基础攻击/成长,MiningTool_石头.asset,2.2 / ×1.5每级,点,生效（旧玩法）,Tools/MiningTool_石头.asset,几何模式
+H 挖矿(旧),石头工具,升级基础费/成长,MiningTool_石头.asset,10 / ×1.5每级,金币,生效（旧玩法）,Tools/MiningTool_石头.asset,
+H 挖矿(旧),石头工具,等级上限 / 里程碑间隔,MiningTool_石头.asset,999 / 每10级,级,生效（旧玩法）,Tools/MiningTool_石头.asset,
+H 挖矿(旧),石头工具,里程碑攻击倍率/费用倍率,MiningTool_石头.asset,×2 / ×2.5,倍,生效（旧玩法）,Tools/MiningTool_石头.asset,脚本默认费用倍率 4，资产为 2.5
+H 挖矿(旧),玩家等级,建筑数→等级门槛,PlayerLevelTable.asset,0/2/4/6/8/10 → Lv1~6,座,生效（旧玩法）,PlayerLevelTable.asset,
+H 挖矿(旧),垃圾背包,基础容量/成长/上限,GarbageBagTable.asset,200 / ×1.5 / 50,容量 / 倍 / 级,生效（旧玩法）,GarbageBagTable.asset,
+H 挖矿(旧),垃圾背包,升级基础费/成长,GarbageBagTable.asset,10 / ×1.18,金币,生效（旧玩法）,GarbageBagTable.asset,
+H 挖矿(旧),垃圾背包,转移速度 / 长按上限 / 点击上限,GarbageBagTable.asset,50/秒 / 19级 / 49级,—,生效（旧玩法）,GarbageBagTable.asset,
+H 挖矿(旧),伤害,普通暴击倍率,DamageSystem.criticalDamageMultiplier,2,倍,生效（旧玩法）,Test.unity,
+H 挖矿(旧),暴击点,生成概率/直径/边距,CritPointSystem,8% / 0.24m / 0.35 与 0.08,—,生效（旧玩法）,Test.unity,
+H 挖矿(旧),照明工具,升级费/成长/里程碑倍率/上限,MiningLightTool,4 / ×1.2 / ×4 / 999,金币/倍/倍/级,生效（旧玩法）,Test.unity,
+H 挖矿(旧),照明工具,超级暴击：基础/每里程碑/上限,MiningLightTool.superCrit*,0.08 / +0.07 / 0.36,概率,生效（旧玩法）,Test.unity,
+H 挖矿(旧),照明工具,超级暴击倍率：基础/每级/每里程碑,MiningLightTool.superCrit*,5 / +0.15 / +1,倍,生效（旧玩法）,Test.unity,
+H 挖矿(旧),照明工具,各等级暴击点容量,MiningLightTool.capacityByLevel,"1,2,2,3,3,3",个,生效（旧玩法）,Test.unity,6 个里程碑档
+H 挖矿(旧),掉落,文化碎片掉率/稀有必掉,CulturalFragmentDropper,0.08 / 1(true),概率,生效（旧玩法）,Test.unity,
+H 挖矿(旧),掉落,垃圾掉落节点步长,GarbageDropper.dropHealthStep,0.2,生命比例,生效（旧玩法）,Test.unity,血量每降 20% 掉一次
+H 挖矿(旧),表现,矿石碎裂块数/力度/寿命/尺寸,OreShatter,10 / 2.5 / 1.2秒 / 0.08~0.2,—,生效（旧玩法）,Test.unity,
+H 挖矿(旧),表现,垃圾聚合体外壳拼片数/半径/竖向缩放,GarbageAggregateVisual,28 / 0.66 / 0.8,个 / 米 / 倍,生效,Test.unity,
+H 挖矿(旧),生成,矿石生成/重生表现时长,Ore / OreSpawner,spawnDelay 0.2 / 生长0.25 / 收缩0.15 / 峰值1.15,秒 / 倍,生效（旧玩法）,Test.unity,
+I 漂流瓶,生成,沙滩半径覆盖 / 生成半径倍率,PrototypeBottleSystem,99.53 / 1.59,米 / 倍,生效（场景）,GameScene.unity & Test.unity,
+I 漂流瓶,生成,同屏上限,PrototypeBottleSystem.maxOnScreen,2,个,生效,GameScene.unity,
+I 漂流瓶,漂移,漂移速度,PrototypeBottleSystem.driftSpeed,0.8,米/秒,生效,GameScene.unity,
+I 漂流瓶,闲置触发,闲置计时/触发概率,PrototypeBottleSystem.idleRoll*,150秒 / 0.25,秒 / 概率,生效（场景）,GameScene.unity（脚本默认 120 / 0.3）,
+I 漂流瓶,靠岸,停留计时,PrototypeBottleSystem.dwellSeconds,90,秒,生效,GameScene.unity,超时淡出
+I 漂流瓶,黄金瓶,故事概率阈值,PrototypeBottleSystem.coinRewardChance,0.4,概率,生效,GameScene.unity,Random.value > 0.4 → 故事（故事 0.6 / 金币 0.4）
+I 漂流瓶,黄金瓶,金币按 BOSS 奖励比例,PrototypeBottleSystem.coinPerBossReward,0.25,倍,生效,GameScene.unity,
+I 漂流瓶,黄金瓶,默认 BOSS 奖励兜底,PrototypeBottleSystem.ComputeCoinReward,120,金币,生效,PrototypeBottleSystem.cs,无关卡数据时
+I 漂流瓶,黄金瓶,金币取整/下限,ComputeCoinReward,取整到5 / 下限10,金币,生效,PrototypeBottleSystem.cs,
+I 漂流瓶,普通瓶,金币倍率,PrototypeBottleSystem.normalBottleCoinMultiplier,1.5,倍,生效,GameScene.unity,× (BOSS奖励×1.2) 再取整到 10、下限 10
+I 漂流瓶,外观,瓶体缩放,PrototypeBottleSystem.bottleScale,3,倍,生效,GameScene.unity,
+I 漂流瓶,开关,首瓶必故事 / 全解锁后兜底,PrototypeBottleSystem,1 / 1,布尔,生效,GameScene.unity,
+J 存档系统,存档,存档结构版本,SaveData.CurrentVersion,6,版本号,生效,SaveData.cs,v6 新增 boatCapacityLevel（默认 1，范围 1-30）
+J 存档系统,存档,初始垃圾,PlayerGarbage.startingGarbage,0,垃圾,生效,Test.unity,

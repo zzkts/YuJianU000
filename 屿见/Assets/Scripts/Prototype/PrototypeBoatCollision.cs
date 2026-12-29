@@ -22,6 +22,18 @@ namespace Yujian.Prototype
         public static Vector3 Resolve(Vector3 position, Vector3 forward, float halfLength, float radius,
             IReadOnlyList<PrototypeBoatEnemy> enemies)
         {
+            return Resolve(position, forward, halfLength, radius, enemies, out _);
+        }
+
+        /// <summary>
+        /// 同上；<paramref name="hitEnemy"/> 返回这一帧被船壳顶到的第一只聚合体（没撞到为 null）。
+        /// 2026-12-24 船体生命用：船不是物理刚体，不走 OnCollisionEnter，碰撞判定本来就在这里算。
+        /// </summary>
+        public static Vector3 Resolve(Vector3 position, Vector3 forward, float halfLength, float radius,
+            IReadOnlyList<PrototypeBoatEnemy> enemies, out PrototypeBoatEnemy hitEnemy)
+        {
+            hitEnemy = null;
+
             if (enemies == null || enemies.Count == 0)
             {
                 return position;
@@ -74,6 +86,11 @@ namespace Yujian.Prototype
                 if (distance >= minDistance)
                 {
                     continue;
+                }
+
+                if (hitEnemy == null)
+                {
+                    hitEnemy = enemy;
                 }
 
                 float overlap = minDistance - distance;

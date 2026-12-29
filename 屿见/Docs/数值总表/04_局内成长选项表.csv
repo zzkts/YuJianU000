@@ -1,0 +1,38 @@
+﻿模型,分类,选项id,选项文案,适用流派/类型,每层数值,单位/口径,最大层数,来源
+模型① 箭箭剑式,流派基础,stream_shock,震动流（选中基础）,震动流,+25%（tick 伤害倍率增量）,倍率增量,1（选中即得）,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,流派基础,stream_strike,攻击流（选中基础）,攻击流,+50%（所有伤害）,倍率增量,1（选中即得）,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,流派基础,stream_split,分裂流（选中基础）,分裂流,+1 钩头,个,1（选中即得）,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_shock_damage,【震动流】震伤 +25%,震动流,+25%,加法,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_shock_freq,【震动流】震频：tick 间隔 ×0.85,震动流,×0.85,乘法,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_shock_grip,【震动流】缠紧：耐力衰减 ×0.85,震动流,×0.85,乘法,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_strike_damage,【攻击流】每圈伤害 +20%,攻击流,+20%,加法,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_strike_gauge,【攻击流】每次回收涨槽 +1 步,攻击流,+1,步/回收结算,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_strike_crit,【攻击流】重击倍率 +0.5,攻击流,+0.5,加到 critMultiplier,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_split_heads,【分裂流】钩头 +1,分裂流,+1,个,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_split_perhead,【分裂流】单头伤害 +2%,分裂流,+2%,加法（单头百分比）,3,PrototypeGrowthModelCatalog.cs
+模型① 箭箭剑式,专属强化,arrow_split_decay,【分裂流】分叉衰减系数 +0.07,分裂流,+0.07（基数0.75）,系数增量,3,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,武器升级,vamp_weapon_shock,【武器】震动型 升 1 级,震动,+1 级（每级+15%该武器伤害）,级,7（Lv1→8）,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,武器升级,vamp_weapon_strike,【武器】攻击型 升 1 级,攻击,+1 级（每级+15%）,级,7（Lv1→8）,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,武器升级,vamp_weapon_split,【武器】分裂型 升 1 级,分裂,+1 级（每级+15%，每3级+1钩头）,级,7（Lv1→8）,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,通用,vamp_cd_down,【通用】冷却 -10%,全武器,-10%,加法（冷却下限×0.3）,3,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,通用,vamp_range_up,【通用】射程 +3m,全武器,+3,米,3,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,通用,vamp_global_damage,【通用】全伤害 +10%,全武器,+10%,加法,3,PrototypeGrowthModelCatalog.cs
+模型② 吸血鬼,通用,vamp_loot_up,【通用】击碎多掉 1 块垃圾,掉落,+1,块/击杀,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,boat_speed_up,【船体】小船移动速度 +15%,船体,0.15,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,boat_turn_up,【船体】小船转向速度 +20%,船体,0.20,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,garbage_pickup_up,【船体】拾取垃圾量 +5%,船体,0.05,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,garbage_pickup_range_up,【船体】拾取范围 +0.5m,船体,0.5,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,net_radius_up,【渔网】圆网半径 +1m,渔网,1.0,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,net_retract_speed_up,【渔网】收网速度 +50%,渔网,0.50,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,net_throw_speed_up,【渔网】抛网力度 +10%,渔网,0.10,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,hook_hold_up,【钩爪】钩住时间 +20%,钩爪,0.20,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,hook_rev_damage_up,【钩爪】每圈伤害 +15%,钩爪,0.15,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,hook_damage_up,【钩爪】钩爪伤害 +10%,钩爪,0.10,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,hook_retract_speed_up,【钩爪】回收速度 +15%,钩爪,0.15,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+两模型共用,通用（12条）,hook_throw_speed_up,【钩爪】抛钩力度 +10%,钩爪,0.10,每层数值（加法）,3,PrototypeGrowthModelCatalog.cs
+旧 A/B（停用）,旧成长,hook_hold_time,钩住时间 +20%/层,旧方案,0.20,加法,3,PrototypeGrowthModifiers.cs
+旧 A/B（停用）,旧成长,hook_rev_damage,每圈伤害 +15%/层,旧方案,0.15,加法,3,PrototypeGrowthModifiers.cs
+旧 A/B（停用）,旧成长,net_radius,圆网半径 +1m/层,旧方案,1.0,米,3,PrototypeGrowthModifiers.cs
+旧 A/B（停用）,旧成长,net_retract_speed,收网速度 +50%/层,旧方案,0.50,加法,3,PrototypeGrowthModifiers.cs
+旧 A/B（停用）,旧成长,boat_speed,航速 +15%/层,旧方案,0.15,加法,3,PrototypeGrowthModifiers.cs
+旧 A/B（停用）,旧成长,boat_turn,转向 +20%/层,旧方案,0.20,加法,3,PrototypeGrowthModifiers.cs

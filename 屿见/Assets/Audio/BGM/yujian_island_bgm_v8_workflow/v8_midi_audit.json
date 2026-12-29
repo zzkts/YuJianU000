@@ -1,0 +1,134 @@
+{
+  "generatedBy": "Docs/Audio/gen_v8_midi_workflow.py",
+  "workflow": "rhythm-game-midi-workflow (installed 2026-12-29)",
+  "seed": 20261229,
+  "bugFixed": "HOOK_MELODY 的 (off, pitch, dur, vel) → (off, dur, pitch, vel)：v6/v7 把 pitch 与 dur 写反，导致 lead 音高 1.0 / counter 音高 -11.0，钩子旋律全程静音",
+  "spec": {
+    "bpm": 72,
+    "bars": 12,
+    "timeSignature": [
+      4,
+      4
+    ],
+    "key": "D",
+    "scale": "majorPentatonic",
+    "tpq": 480,
+    "loopTicks": 23040,
+    "durationSeconds": 40.0,
+    "drumHits": 0
+  },
+  "v8": {
+    "bytes": 2292,
+    "tracks": 9,
+    "notes": 216,
+    "minSamePitchGapTicks": 24,
+    "orphanNoteOffs": 0,
+    "maxTick": 23040,
+    "speedEvents": 1,
+    "timeSignatureEvents": 1,
+    "gmPrograms": [
+      32,
+      38,
+      21,
+      19,
+      19,
+      24,
+      12,
+      12
+    ],
+    "leadPitchRange": [
+      62,
+      71
+    ],
+    "counterPitchRange": [
+      50,
+      59
+    ]
+  },
+  "v7Audit": {
+    "format": 1,
+    "tracks": 9,
+    "tpq": 480,
+    "speedEvents": 1,
+    "orphanNoteOffs": 30,
+    "maxTick": 72768,
+    "loopEndTick": 23040,
+    "overflowSeconds": 86.33,
+    "gmPrograms": [
+      38,
+      88,
+      0,
+      0,
+      16,
+      46,
+      46,
+      12
+    ]
+  },
+  "onsetBeatGridIdenticalToV7": true,
+  "wav": {
+    "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\BGM\\yujian_island_bgm_v8_workflow\\yujian_island_bgm_v8.wav",
+    "archDb": 4.91,
+    "barRmsDbfs": [
+      -20.51,
+      -20.61,
+      -20.97,
+      -16.61,
+      -15.73,
+      -16.28,
+      -16.8,
+      -16.61,
+      -15.73,
+      -20.59,
+      -20.98,
+      -22.01
+    ],
+    "metrics": {
+      "path": "D:\\Unity stuff\\YuJianU0001\\屿见\\Assets\\Audio\\BGM\\yujian_island_bgm_v8_workflow\\yujian_island_bgm_v8.wav",
+      "audioFormat": 1,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 16,
+      "frames": 1764000,
+      "durationSeconds": 40.0,
+      "dataBytes": 7056000,
+      "fileBytes": 7056112,
+      "loop": {
+        "start": 0,
+        "end": 1764000
+      },
+      "hasSmplChunk": true,
+      "riffSizeMismatch": false,
+      "decoded": true,
+      "analyzed": true,
+      "peak": 0.63092,
+      "peakDbfs": -4.001,
+      "rms": 0.122027,
+      "rmsDbfs": -18.271,
+      "crestFactorDb": 14.27,
+      "dcOffset": -5e-08,
+      "clippedSamples": 0,
+      "silentRatio": 0.0035,
+      "dominantFrequencyHz": 86.13,
+      "dominantMagnitude": 0.04782,
+      "spectralCentroidHz": 2518.0,
+      "loopRangeValid": true,
+      "loopSeamJump": 0.00116,
+      "loopSeamJumpDbfs": -58.71,
+      "loopSeamJumpRatio": 0.00184,
+      "adjacentDiffP999": 0.028348,
+      "loopSeamSpike": 0.041,
+      "expectedDurationSeconds": 40.0,
+      "durationDeltaSeconds": 0.0,
+      "verdict": [
+        "通过"
+      ],
+      "reason": []
+    },
+    "verdicts": [
+      "通过"
+    ]
+  },
+  "note": "起音拍点/和声/拱形区间沿用 v7；v8 修 HOOK_MELODY 字段顺序、MIDI 规范与 GM 音色映射。WAV 为 gmaudio 合成音色候选，非 MuseScore 真实音源。",
+  "sha256": "9ff04b08b4f52087adc3d0ee402e015ef1f52d4335750a69842b8536233b73ba"
+}
